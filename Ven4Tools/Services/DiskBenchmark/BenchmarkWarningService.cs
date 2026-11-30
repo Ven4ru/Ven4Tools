@@ -62,7 +62,11 @@ namespace Ven4Tools.Services.DiskBenchmark
         /// Единственная жёсткая проверка: тестовому файлу нужно место плюс обязательный запас,
         /// иначе том будет забит под завязку и замер потеряет смысл.
         /// </summary>
-        public static bool TryValidateFreeSpace(BenchmarkVolumeInfo volume, long fileSizeBytes, out string error)
+        public static bool TryValidateFreeSpace(BenchmarkVolumeInfo volume, long fileSizeBytes, out string error) =>
+            TryValidateFreeSpace(volume, fileSizeBytes, volume.FreeBytes, out error);
+
+        /// <param name="freeBytes">Свободное место сейчас — см. <see cref="ReadFreeBytes"/>.</param>
+        public static bool TryValidateFreeSpace(BenchmarkVolumeInfo volume, long fileSizeBytes, long freeBytes, out string error)
         {
             if (!volume.IsReady)
             {
@@ -71,18 +75,36 @@ namespace Ven4Tools.Services.DiskBenchmark
             }
 
             long required = fileSizeBytes + BenchmarkPresets.FreeSpaceReserveBytes;
-            if (volume.FreeBytes < required)
+            if (freeBytes < required)
             {
                 error =
                     $"На томе {volume.Letter} недостаточно свободного места: нужно " +
                     $"{required / 1024.0 / 1024 / 1024:F1} ГиБ, доступно " +
-                    $"{volume.FreeBytes / 1024.0 / 1024 / 1024:F1} ГиБ. " +
+                    $"{freeBytes / 1024.0 / 1024 / 1024:F1} ГиБ. " +
                     "Освободите место или выберите тестовый файл меньшего размера.";
                 return false;
             }
 
             error = "";
             return true;
+        }
+
+        /// <summary>
+        /// Свободное место тома сейчас: список накопителей читается один раз за сеанс, а место
+        /// за это время могли освободить. Том не прочитался или под буквой уже другой —
+        /// остаётся значение из списка.
+        /// </summary>
+        public static long ReadFreeBytes(BenchmarkVolumeInfo volume)
+        {
+            try
+            {
+                var drive = new System.IO.DriveInfo(volume.Letter);
+                return drive.IsReady && drive.TotalSize == volume.TotalBytes ? drive.AvailableFreeSpace : volume.FreeBytes;
+            }
+            catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                return volume.FreeBytes;
+            }
         }
 
         /// <summary>

@@ -138,7 +138,12 @@ namespace Ven4Tools
                 try { OfficeRegionRecoveryService.Recover(); } catch (Exception ex) { AppLogger.Write(ex, "[App] Не удалось восстановить регион Windows после Office"); }
                 // «Свой Пуск» работает копией из профиля: после обновления клиента её надо заменить новой версией.
                 // В фоне — копирование и ожидание закрытия прежней копии не задерживают старт.
-                _ = System.Threading.Tasks.Task.Run(StartMenuService.Default.RefreshCopyIfStale);
+                // Ушки возвращают запись автозапуска, если деинсталлятор лаунчера её убрал.
+                _ = System.Threading.Tasks.Task.Run(() =>
+                {
+                    StartMenuService.Default.RefreshCopyIfStale();
+                    TaskbarThemeService.Default.RestoreEarsIfMissing();
+                });
                 // Краш-репорт прошлого сеанса отправляется только с явного согласия пользователя.
                 // В тихом режиме спросить некого — вопрос откладывается до обычного запуска.
                 if (!IsSilentRun)
@@ -245,7 +250,7 @@ namespace Ven4Tools
                     : (new System.Collections.Generic.List<string>(), false);
 
                 if (request.UpdateApps)
-                    report = await RunUpdateAppsAsync();
+                    report = await RunUpdateAppsAsync(request);
                 else if (request.AppIds.Count > 0)
                     report = await main.RunUnattendedAsync(request);
                 else
@@ -403,7 +408,7 @@ namespace Ven4Tools
         /// Задание <c>--update-apps</c>: то же обновление, что делает автообновление по
         /// расписанию, но сейчас и независимо от того, включено ли оно в настройках.
         /// </summary>
-        private static async System.Threading.Tasks.Task<UnattendedReport> RunUpdateAppsAsync()
+        private static async System.Threading.Tasks.Task<UnattendedReport> RunUpdateAppsAsync(UnattendedRequest request)
         {
             var report = new UnattendedReport { StartedUtc = DateTime.UtcNow.ToString("o") };
             // Те же запреты, что у фоновой проверки (UpdateBackgroundService).
@@ -416,7 +421,9 @@ namespace Ven4Tools
                 return report;
             }
             var result = await AutoUpdateService.RunAsync(
-                ProfileService.Current.AutoUpdateExcluded, AppLogger.Write, CancellationToken.None);
+                ProfileService.Current.AutoUpdateExcluded, AppLogger.Write, CancellationToken.None,
+                // --restore-point раньше действовал только на установку набора.
+                request.RestorePoint == true ? CreateRestorePointBeforeUpdateAsync : null);
 
             report.Installed.AddRange(result.Updated);
             foreach (var (id, reason) in result.Failed)
@@ -435,6 +442,13 @@ namespace Ven4Tools
                 ProfileService.Save();
             }
             return report;
+        }
+
+        private static async System.Threading.Tasks.Task CreateRestorePointBeforeUpdateAsync()
+        {
+            AppLogger.Write("🛡️ Создаю точку восстановления...");
+            bool created = await SystemRestoreService.CreateRestorePointAsync("Ven4Tools — перед обновлением программ");
+            AppLogger.Write(created ? "✅ Точка восстановления создана" : "⚠️ Точка восстановления не создана (обновление продолжается)");
         }
 
         /// <summary>

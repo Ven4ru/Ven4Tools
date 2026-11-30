@@ -41,8 +41,37 @@ namespace Ven4Tools.Launcher.Services
         }
 
         /// <summary>Режим командной строки: папка клиента — из настроек лаунчера в <paramref name="dataFolder"/>.</summary>
-        public static int Run(string dataFolder) =>
-            RunFor(ReadClientPath(Path.Combine(dataFolder, "launcher_settings.json")));
+        public static int Run(string dataFolder)
+        {
+            int code = RunFor(ReadClientPath(Path.Combine(dataFolder, "launcher_settings.json")));
+            // Откатывать нечем, но и нечего («Персонализацию» не применяли или уже вернули) —
+            // деинсталлятору не о чем спрашивать.
+            return code is 2 or 3 or 5 && !HasSavedState(dataFolder) ? 0 : code;
+        }
+
+        /// <summary>
+        /// Есть ли в данных записи «как было» от «Персонализации» клиента (файлы StartMenuService,
+        /// TaskbarThemeService, TaskbarStartService, PersonalizationService). Не читается — считаем, что есть.
+        /// </summary>
+        internal static bool HasSavedState(string dataFolder) =>
+            Check(dataFolder, "start_menu.json", o => (bool?)o["Enabled"] == true)
+            || Check(dataFolder, "taskbar_theme.json", o => (bool?)o["Ears"] == true
+                || o["ColorUndo"] is Newtonsoft.Json.Linq.JObject { Count: > 0 }
+                || o["LeftUndo"] is Newtonsoft.Json.Linq.JObject)
+            || Check(dataFolder, "taskbar_undo.json", o => o.Count > 0)
+            || Check(dataFolder, "personalization_undo.json", o => o.Count > 0);
+
+        private static bool Check(string dataFolder, string name, Func<Newtonsoft.Json.Linq.JObject, bool> has)
+        {
+            string path = Path.Combine(dataFolder, name);
+            if (!File.Exists(path)) return false;
+            try { return has(Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(path))); }
+            catch (Exception ex)
+            {
+                LauncherLog.Write($"[Персонализация] {name} не прочитан: {ex.Message}");
+                return true;
+            }
+        }
 
         /// <summary>Откатить через клиент в <paramref name="clientDir"/> (так же перед «Удалить клиент»).</summary>
         public static int RunFor(string? clientDir)

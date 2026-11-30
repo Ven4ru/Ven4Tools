@@ -114,7 +114,7 @@ namespace Ven4Tools.ViewModels
             {
                 await SystemHealthService.ClearWindowsUpdateCacheAsync();
                 AppLogger.Write("🧹 Кэш Windows Update очищен");
-                MessageBox.Show("✅ Кэш Windows Update очищен, службы перезапущены.", "Успех", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show("✅ Кэш Windows Update очищен. Службы, которые работали, запущены снова.", "Успех", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (InvalidOperationException ex)
             {

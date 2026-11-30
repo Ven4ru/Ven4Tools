@@ -24,6 +24,9 @@ namespace Ven4Tools.Services
         /// </summary>
         public static event Action? Changed;
 
+        /// <summary>Профиль заменён целиком (импорт настроек): полоса показывает прежние пины.</summary>
+        public static void NotifyReplaced() => Changed?.Invoke();
+
         public static bool IsPinned(string id) =>
             ProfileService.Current.PinnedAppIds.Contains(id);
 

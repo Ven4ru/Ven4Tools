@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using Ven4Tools.Services;
@@ -20,7 +22,7 @@ namespace Ven4Tools.ViewModels
             if (Views.UiGuards.WarnIfInstallBusy() || Views.UiGuards.WarnIfOffline()) return;
 
             var res = MessageBox.Show(
-                "Обновить все приложения через winget?\n\nОбновятся и те, что пропущены (🔕) или исключены из автообновления. Это может занять продолжительное время.",
+                "Обновить все приложения через winget?\n\nПропущенные (🔕) и исключённые из автообновления не обновляются. Это может занять продолжительное время.",
                 "Обновить всё", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (res != MessageBoxResult.Yes) return;
 
@@ -32,21 +34,27 @@ namespace Ven4Tools.ViewModels
             if (rpOutcome == Views.RestorePointOutcome.Cancelled) return;
 
             IsUpgradingAll = true;
-            AppLogger.Write("⬆ Запуск обновления всех приложений (winget upgrade --all)...");
-            await InstallationService.InstallSemaphore.WaitAsync();
+            AppLogger.Write("⬆ Обновление всех программ: проверка...");
             try
             {
-                int code = await WingetRunner.RunStreamingAsync(
-                    $"upgrade --all --silent --include-unknown {WingetArgs.ModifyLine}",
-                    msg => AppLogger.Write(msg));
-                var upgrade = DescribeWingetExitCode(code);
-                if (upgrade.Success)
-                    AppLogger.Write(upgrade.Reboot
-                        ? "✅ Обновление завершено. Для применения некоторых обновлений требуется перезагрузка."
-                        : "✅ Обновление всех приложений завершено");
-                // code == -1 — синтетический признак «winget вообще не отработал»
-                else if (code != -1)
-                    AppLogger.Write($"⚠ {upgrade.Reason}");
+                // По одной, а не «upgrade --all»: у каждой программы свои защиты и свой итог, и
+                // пропущенные с исключёнными можно не трогать.
+                if (!await AvailableUpdates.RefreshAsync())
+                {
+                    AppLogger.Write("⚠ Обновление не начато: winget не ответил, список обновлений не получен");
+                    return;
+                }
+                var excluded = ProfileService.Current.AutoUpdateExcluded;
+                var entries = AvailableUpdates.Entries;
+                var targets = entries
+                    .Where(e => !excluded.Any(id => AvailableUpdates.SameId(e.WingetId, id)))
+                    .Select(e => (RowFor(e), e.WingetId)).ToList();
+                if (entries.Count > targets.Count)
+                    AppLogger.Write($"⏭ Исключено из автообновления: {entries.Count - targets.Count}");
+                if (AvailableUpdates.UnreadableCount > 0)
+                    AppLogger.Write($"⚠ Не разобрано строк winget: {AvailableUpdates.UnreadableCount} — обновите эти программы отдельно");
+
+                await UpdateManyAsync(targets);
             }
             catch (Exception ex)
             {
@@ -54,13 +62,50 @@ namespace Ven4Tools.ViewModels
             }
             finally
             {
-                InstallationService.InstallSemaphore.Release();
                 InstalledAppsChanges.Bump();
                 IsUpgradingAll = false;
                 // Обновляем список установленных приложений после завершения
                 await LoadAppsAsync();
             }
         }
+
+        /// <summary>Строка списка для найденного обновления; список мог быть ещё не загружен.</summary>
+        private InstalledApp RowFor(AvailableUpdates.Entry entry) =>
+            _allApps.FirstOrDefault(a => a.HasUpdate && string.Equals(a.WingetId, entry.WingetId, StringComparison.OrdinalIgnoreCase))
+            ?? _allApps.FirstOrDefault(a => a.HasUpdate && a.Available == entry.Available && AvailableUpdates.SameId(a.WingetId, entry.WingetId))
+            ?? new InstalledApp { Name = entry.Name, WingetId = entry.WingetId, Version = entry.Version, Available = entry.Available };
+
+        /// <summary>
+        /// Обновляет по одной; упавшие из-за занятого Windows Installer повторяет один раз в конце.
+        /// </summary>
+        private async Task UpdateManyAsync(List<(InstalledApp App, string WingetId)> targets)
+        {
+            int updated = 0, failed = 0;
+            var busy = new List<(InstalledApp App, string WingetId)>();
+            foreach (var target in targets)
+            {
+                switch (await UpdateAppAsync(target.App, target.WingetId, deferBusy: true))
+                {
+                    case UpdateResult.Updated: updated++; break;
+                    case UpdateResult.Deferred: busy.Add(target); break;
+                    default: failed++; break;
+                }
+            }
+            if (busy.Count > 0)
+            {
+                AppLogger.Write($"🔁 Повтор в конце обновления: {busy.Count} (Windows Installer был занят)");
+                foreach (var target in busy)
+                {
+                    if (await UpdateAppAsync(target.App, target.WingetId) == UpdateResult.Updated) updated++;
+                    else failed++;
+                }
+            }
+            AppLogger.Write(failed == 0
+                ? $"✅ Обновление завершено: {updated}"
+                : $"⚠ Обновление завершено: {updated}, не удалось: {failed}");
+        }
+
+        private enum UpdateResult { Updated, Failed, Deferred }
 
         private async Task RunUpdateSelectedAsync()
         {
@@ -81,8 +126,7 @@ namespace Ven4Tools.ViewModels
                 }
 
                 IsUpdatingSelected = true;
-                foreach (var app in visible)
-                    await UpdateAppAsync(app);
+                await UpdateManyAsync(visible.Select(a => (a, a.WingetId)).ToList());
             }
             catch (Exception ex) { AppLogger.Write($"❌ Ошибка: {ex.Message}"); }
             finally { IsUpdatingSelected = false; }
@@ -94,7 +138,7 @@ namespace Ven4Tools.ViewModels
             {
                 if (app == null) return;
                 if (Views.UiGuards.WarnIfInstallBusy() || Views.UiGuards.WarnIfOffline()) return;
-                await UpdateAppAsync(app);
+                await UpdateAppAsync(app, app.WingetId);
             }
             catch (Exception ex) { AppLogger.Write($"❌ Ошибка: {ex.Message}"); }
         }
@@ -118,7 +162,7 @@ namespace Ven4Tools.ViewModels
 
         // ── Операции winget ────────────────────────────────────────────────────
 
-        private async Task UpdateAppAsync(InstalledApp app)
+        private async Task<UpdateResult> UpdateAppAsync(InstalledApp app, string wingetId, bool deferBusy = false)
         {
             app.IsProcessing = true;
             AppLogger.Write($"⬆ Обновление {app.Name}...");
@@ -127,38 +171,51 @@ namespace Ven4Tools.ViewModels
             await InstallationService.InstallSemaphore.WaitAsync();
             try
             {
-                // Усечённый в списке ID (winget list рисует "…" при узкой колонке) не пройдёт
-                // валидацию WingetRunner.ValidateArgs — не пытаемся, чтобы не ловить неясную ошибку.
-                if (string.IsNullOrWhiteSpace(app.WingetId) || app.WingetId.Contains('…'))
+                // winget list обрезает длинный ID многоточием — узнаём полный.
+                string? id = await AvailableUpdates.ResolveFullIdAsync(wingetId);
+                if (id == null)
                 {
                     AppLogger.Write($"⚠ {app.Name}: ID приложения усечён winget — обновление недоступно");
-                    return;
+                    return UpdateResult.Failed;
                 }
 
-                // RunStreamingAsync: живой прогресс в лог + 15-минутный таймаут
                 // --include-unknown — как у списка обновлений и «Обновить всё»: иначе программу с
                 // неопределяемой версией список показывает, а поштучная команда отвергает.
-                string args = $"upgrade --id \"{app.WingetId}\" --exact --silent --include-unknown {WingetArgs.ModifyLine}";
-                int code = await WingetRunner.RunStreamingAsync(args, line => AppLogger.Write($"  {line}"),
-                    TimeSpan.FromMinutes(15));
-                var exit = DescribeWingetExitCode(code);
-                if (exit.Success)
+                var outcome = await WingetGuardedRun.RunPackageAsync(
+                    "upgrade", id, app.Name, new[] { "--include-unknown" }, AppLogger.Write, CancellationToken.None);
+                if (outcome.MsiBusy && deferBusy)
                 {
-                    InstalledAppsChanges.Bump();
-                    // Успех, в т.ч. коды «требуется перезагрузка» (WingetErrorMapper.IsSuccessWithReboot)
-                    app.Available = "";
-                    Application.Current?.Dispatcher.Invoke(() => { ApplyFilter(); RecomputeStats(); });
-                    AppLogger.Write(exit.Reboot
-                        ? $"✅ {app.Name} обновлён (требуется перезагрузка для завершения)"
-                        : $"✅ {app.Name} обновлён");
+                    AppLogger.Write($"⏳ {app.Name}: {outcome.Reason}");
+                    return UpdateResult.Deferred;
                 }
-                // code == -1 (таймаут/принудительно завершён) не логируем здесь — обрабатывается отдельно
-                else if (code != -1)
+                await WingetHistory.RecordAsync(id, app.Name, Models.HistoryEntry.UpgradeSource, outcome.Ok, outcome.Reason);
+                if (!outcome.Ok)
                 {
-                    AppLogger.Write($"⚠ {app.Name}: {exit.Reason}");
+                    AppLogger.Write($"⚠ {app.Name}: {outcome.Reason}");
+                    return UpdateResult.Failed;
                 }
+
+                InstalledAppsChanges.Bump();
+                AvailableUpdates.Forget(id);
+                var (found, version) = await InstalledAppsService.QuerySinglePackageAsync(id);
+                string newVersion = found && version.Length > 0 ? version : app.Available;
+                // Список мог перечитаться, пока шло обновление: правим и его строку.
+                foreach (var row in _allApps.Where(a => a.WingetId == app.WingetId && a.Name == app.Name).Append(app).Distinct())
+                {
+                    row.Version = newVersion;
+                    row.Available = "";
+                }
+                Application.Current?.Dispatcher.Invoke(ApplyFilter);
+                AppLogger.Write(outcome.Reboot
+                    ? $"✅ {app.Name} обновлён (требуется перезагрузка для завершения)"
+                    : $"✅ {app.Name} обновлён");
+                return UpdateResult.Updated;
             }
-            catch (Exception ex) { AppLogger.Write($"❌ {app.Name}: {ex.Message}"); }
+            catch (Exception ex)
+            {
+                AppLogger.Write($"❌ {app.Name}: {ex.Message}");
+                return UpdateResult.Failed;
+            }
             finally
             {
                 InstallationService.InstallSemaphore.Release();

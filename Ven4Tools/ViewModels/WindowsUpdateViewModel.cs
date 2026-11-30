@@ -357,7 +357,9 @@ namespace Ven4Tools.ViewModels
             SelectionSummaryText = $"Выбрано: {selectedIds.Count} патчей, {SizeFormatter.BytesToMB(totalBytes)}";
             // Пока идёт DISM/SFC/сброс Центра обновления, патчи не ставятся: сброс
             // останавливает службы обновления, а DISM работает с тем же хранилищем компонентов.
-            IsInstallEnabled = selectedIds.Count > 0 && !WindowsUpdateService.IsBusy && !IsSystemTaskRunning && !IsHiding;
+            // Чужую занятость (установка программ, фоновое скачивание) здесь не смотрим: кнопка
+            // гасла без причины и сама не включалась. Причину называет сервис при нажатии.
+            IsInstallEnabled = selectedIds.Count > 0 && !IsInstalling && !IsSystemTaskRunning && !IsHiding;
             IsHideEnabled = selectedIds.Count > 0 && !IsInstalling && !IsHiding && !IsSearching;
         }
 

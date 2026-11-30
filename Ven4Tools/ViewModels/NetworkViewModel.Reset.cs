@@ -1,5 +1,7 @@
 using System;
 using System.Diagnostics;
+using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using Ven4Tools.Services;
@@ -16,9 +18,13 @@ namespace Ven4Tools.ViewModels
             // важен: без него повторный клик до отключения кнопки покажет второй диалог
             // подтверждения и может запустить вторую цепочку netsh параллельно.
             if (IsResettingNetwork) return;
+            // ipconfig /release оборвёт идущую загрузку установщика.
+            if (Views.UiGuards.WarnIfInstallBusy()) return;
             var confirm = MessageBox.Show(
                 "Сброс сетевых настроек:\n\n" +
                 "• netsh winsock reset\n• netsh int ip reset\n• ipconfig /release\n• ipconfig /renew\n\n" +
+                "Вручную заданные IP-адрес, шлюз и DNS будут потеряны, адаптеры вернутся к автоматическим настройкам. " +
+                "Прежние настройки сохранятся в файл, его путь будет в журнале.\n\n" +
                 "Потребуются права администратора и перезагрузка.\n\nПродолжить?",
                 "Сброс сети", MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (confirm != MessageBoxResult.Yes) return;
@@ -26,6 +32,12 @@ namespace Ven4Tools.ViewModels
             IsResettingNetwork = true;
             try
             {
+                if (await SaveNetworkDumpAsync() is { } dump)
+                    AppLogger.Write($"[Сеть] Прежние настройки сохранены: {dump}. Вернуть: netsh -f \"{dump}\"");
+                else if (MessageBox.Show(
+                             "Не удалось сохранить прежние сетевые настройки. Сбросить сеть без этой записи?",
+                             "Сброс сети", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+                    return;
                 AppLogger.Write("[Сеть] Запуск сброса сетевых настроек...");
                 // Приложение уже работает с правами администратора (перезапуск через UAC
                 // в MainWindow), поэтому runas не нужен — запускаем скрыто и перенаправляем
@@ -94,6 +106,46 @@ namespace Ven4Tools.ViewModels
             // Оригинал сбрасывает IsEnabled безусловно (без "if (!_busy)") — сброс сети
             // не вызывается из RunAllAsync, так что busy-гонки здесь нет по построению.
             finally { IsResettingNetwork = false; }
+        }
+
+        /// <summary>Настройки сети до сброса (netsh dump) — файлом; null — записать не удалось.</summary>
+        private static async Task<string?> SaveNetworkDumpAsync()
+        {
+            string path = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Ven4Tools",
+                $"network_before_reset_{DateTime.Now:yyyyMMdd_HHmmss}.txt");
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                var psi = new ProcessStartInfo(TrustedExecutablePaths.NetshExe, "dump")
+                {
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardOutput = true
+                };
+                using var p = Process.Start(psi);
+                if (p == null) return null;
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+                try
+                {
+                    // Байтами, без перекодировки: netsh читает файл в той же кодировке, в какой пишет.
+                    using (var file = File.Create(path))
+                        await p.StandardOutput.BaseStream.CopyToAsync(file, timeout.Token);
+                    await p.WaitForExitAsync(timeout.Token);
+                }
+                catch (OperationCanceledException)
+                {
+                    try { p.Kill(entireProcessTree: true); } catch { }
+                    AppLogger.Write("[Сеть] netsh dump не завершился за минуту");
+                    return null;
+                }
+                return p.ExitCode == 0 && new FileInfo(path).Length > 0 ? path : null;
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Write($"[Сеть] Прежние настройки не сохранены: {ex.Message}");
+                return null;
+            }
         }
     }
 }

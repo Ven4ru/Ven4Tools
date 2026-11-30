@@ -10,7 +10,9 @@ namespace Ven4Tools.ViewModels
     {
         // ── Загрузка ────────────────────────────────────────────────────────────
 
-        public async Task LoadAppsAsync()
+        public Task LoadAppsAsync() => LoadAppsAsync(forceUpdates: false);
+
+        private async Task LoadAppsAsync(bool forceUpdates)
         {
             ShowState("loading");
 
@@ -20,8 +22,12 @@ namespace Ven4Tools.ViewModels
             // показывал, и вкладка навсегда оставалась на «Получение списка...».
             try
             {
+                // В параноидальном режиме лишний раз winget не запускаем: число обновлений
+                // тогда считается по колонке списка.
+                Task<bool> updates = OfflineService.IsOffline || ProfileService.Current.ParanoidMode
+                    ? Task.FromResult(false)
+                    : forceUpdates ? AvailableUpdates.RefreshAsync() : AvailableUpdates.RefreshIfStaleAsync();
                 string rawOutput;
-                bool wingetFailed = false;
                 Task? preload;
                 lock (_preloadLock) { preload = _preloadTask; }
                 if (preload != null)
@@ -43,21 +49,22 @@ namespace Ven4Tools.ViewModels
                 else
                 {
                     LoadingMessage = "⏳ Получение списка установленных приложений...";
-                    var (code, output) = await WingetRunner.RunAsync(
+                    var (_, output) = await WingetRunner.RunAsync(
                         $"list {WingetArgs.NonInteractiveLine}");
                     rawOutput = output;
-                    wingetFailed = code == -1;
                 }
 
                 _allApps = ParseWingetList(rawOutput);
+                _isIgnored = AvailableUpdates.IgnoredFilter();
+                // Пустого списка программ на живой Windows не бывает: это несработавший winget,
+                // с каким бы кодом он ни завершился.
+                _listFailed = _allApps.Count == 0;
+                ShowState("list"); // дальше состояние уточняет ApplyFilter
                 ApplyFilter();
-                // Сообщение пустого состояния возвращаем к обычному: предыдущая попытка
-                // могла оставить в нём текст ошибки.
-                EmptyMessage = wingetFailed && _allApps.Count == 0
-                    ? "❌ winget не ответил — список установленных не получен"
-                    : EmptyMessageDefault;
-                ShowState(_allApps.Count == 0 ? "empty" : "list");
-                RecomputeStats();
+
+                // Список уже виден; ответ об обновлениях уточняет число и фильтр.
+                await updates;
+                ApplyFilter();
             }
             catch (Exception ex)
             {

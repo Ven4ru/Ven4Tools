@@ -31,7 +31,7 @@ namespace Ven4Tools.Services
                 return (BatteryHealthResult?)wmi;
             }, ct);
 
-        private static bool HasBattery()
+        internal static bool HasBattery()
         {
             try
             {

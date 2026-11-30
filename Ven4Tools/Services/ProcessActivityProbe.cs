@@ -87,6 +87,22 @@ namespace Ven4Tools.Services
             finally { CloseHandle(h); }
         }
 
+        /// <summary>
+        /// Ввод-вывод Windows Installer: MSI ставит его служба, она вне дерева winget, и долгая
+        /// честная установка иначе выглядела бы простоем.
+        /// </summary>
+        public static long MsiIoBytes()
+        {
+            long sum = 0;
+            try
+            {
+                foreach (var p in System.Diagnostics.Process.GetProcessesByName("msiexec"))
+                    using (p) sum += IoBytes(p.Id);
+            }
+            catch { }
+            return sum;
+        }
+
         private static long FolderBytes(string folder)
         {
             long sum = 0;
@@ -95,7 +111,9 @@ namespace Ven4Tools.Services
                 if (!Directory.Exists(folder)) return 0;
                 foreach (var f in new DirectoryInfo(folder).EnumerateFiles("*", SearchOption.AllDirectories))
                 {
-                    try { sum += f.Length; } catch { }
+                    // Перечисление каталога не знает размера файла, открытого на запись: там он обновится
+                    // только после закрытия, и растущая загрузка выглядела бы застывшей.
+                    try { f.Refresh(); sum += f.Length; } catch { }
                 }
             }
             catch { }
@@ -114,7 +132,7 @@ namespace Ven4Tools.Services
                     sizes[d.Name] = FolderBytes(d.FullName);
                 foreach (var f in root.EnumerateFiles())
                 {
-                    try { sizes[""] = sizes.GetValueOrDefault("") + f.Length; } catch { }
+                    try { f.Refresh(); sizes[""] = sizes.GetValueOrDefault("") + f.Length; } catch { }
                 }
             }
             catch { }

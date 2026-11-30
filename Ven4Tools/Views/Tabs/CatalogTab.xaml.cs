@@ -100,6 +100,9 @@ namespace Ven4Tools.Views.Tabs
 
         private void OnAppSettingsChanged() => _viewModel.UpdateTimeouts();
 
+        /// <summary>Пересчитать строки, если что-то поставили или удалили мимо каталога.</summary>
+        public void RefreshInstalledIfChanged() => _viewModel.RefreshInstalledIfChanged();
+
         public void AddLocalInstallerApp(AppInfo app) => _viewModel.AddLocalInstallerApp(app);
 
         /// <summary>Установка набора по заданию тихого режима — см. <see cref="UnattendedRequest"/>.</summary>

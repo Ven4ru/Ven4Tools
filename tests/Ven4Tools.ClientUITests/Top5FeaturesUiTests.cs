@@ -176,6 +176,17 @@ namespace Ven4Tools.ClientUITests
             var apply = s.MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("btnApplyTurboBoost"));
             Assert.IsNotNull(apply, "Не найдена кнопка «Применить режим».");
             apply!.AsButton().Invoke();
+
+            // Режим от батареи отличается — клиент спрашивает, писать ли его и туда.
+            var question = Retry.WhileNull(
+                () => s.MainWindow.ModalWindows.FirstOrDefault(w => w.Title is "Turbo Boost" or "Успех" or "Ошибка"),
+                timeout: TimeSpan.FromSeconds(20), interval: TimeSpan.FromMilliseconds(250), throwOnTimeout: false).Result;
+            if (question?.Title == "Turbo Boost")
+            {
+                question.FindAllDescendants(cf => cf.ByControlType(ControlType.Button))
+                    .FirstOrDefault(b => b.Name is "Да" or "Yes")?.AsButton().Invoke();
+                System.Threading.Thread.Sleep(500);
+            }
             return CloseTurboBoostMessage(s);
         }
 

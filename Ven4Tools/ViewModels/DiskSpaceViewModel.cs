@@ -252,12 +252,13 @@ namespace Ven4Tools.ViewModels
 
             IsCleaning = true;
             ResultText = "";
+            IReadOnlySet<string> cleaned = new HashSet<string>();
             long? before = DiskCleanupService.GetSystemDriveFree();
             AppLogger.Write("[Место на диске] Очистка: " + string.Join(", ", selected.Select(r => r.Category.Id)));
             try
             {
                 var progress = new Progress<string>(s => StatusText = s);
-                await DiskCleanupService.CleanAsync(selected.Select(r => r.Category).ToList(), progress);
+                cleaned = await DiskCleanupService.CleanAsync(selected.Select(r => r.Category).ToList(), progress);
             }
             catch (Exception ex)
             {
@@ -272,11 +273,13 @@ namespace Ven4Tools.ViewModels
                 foreach (CleanupCategoryRow row in selected)
                 {
                     row.IsSelected = false;
-                    row.SizeText = Tr("очищено — пересчитайте");
+                    row.SizeText = cleaned.Contains(row.Category.Id) ? Tr("очищено — пересчитайте") : Tr("не очищено");
                     row.Bytes = null;
                 }
                 if (StatusText.EndsWith("…", StringComparison.Ordinal))
-                    StatusText = Tr("Готово. Нажмите «Посчитать», чтобы увидеть новые размеры.");
+                    StatusText = selected.All(r => cleaned.Contains(r.Category.Id))
+                        ? Tr("Готово. Нажмите «Посчитать», чтобы увидеть новые размеры.")
+                        : Tr("Очищено не всё, подробности в журнале. Нажмите «Посчитать», чтобы увидеть новые размеры.");
                 IsCleaning = false;
                 UpdateFreeSpace();
             }

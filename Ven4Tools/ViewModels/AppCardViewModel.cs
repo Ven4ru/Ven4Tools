@@ -67,6 +67,8 @@ namespace Ven4Tools.ViewModels
                 await UninstallAsync();
             }, _ => IsInstalled && !IsBusy);
 
+            CancelCommand = new RelayCommand(_ => CancelInstall(), _ => CanCancel);
+
             TogglePinCommand = new RelayCommand(_ =>
             {
                 if (IsPinned) PinnedAppsService.Unpin(Row.AppId);
@@ -88,11 +90,22 @@ namespace Ven4Tools.ViewModels
 
         public string? OfficialSiteUrl => HomepageUrlHelper.ExtractHomepage(Row.App.InstallerUrls.FirstOrDefault());
 
-        public string VersionText => IsInstalled && !string.IsNullOrEmpty(Row.InstalledVersion)
-            ? Row.InstalledVersion!
-            : (Row.CatalogVersion is { Length: > 0 } v ? v : "—");
+        // Список всегда показывает версию каталога, поэтому установленная названа словом.
+        public string VersionText
+        {
+            get
+            {
+                string catalog = Row.CatalogVersion ?? "";
+                if (!IsInstalled) return catalog.Length > 0 ? catalog : "—";
+                string installed = Row.InstalledVersion ?? "";
+                if (installed.Length == 0) return catalog.Length > 0 ? $"в каталоге {catalog}" : "—";
+                return catalog.Length > 0 && catalog != installed
+                    ? $"установлена {installed}, в каталоге {catalog}"
+                    : $"установлена {installed}";
+            }
+        }
 
-        public string SizeText => Row.CatalogSizeText is { Length: > 0 } s ? s : "—";
+        public string SizeText => Row.SetSizeText;
 
         public string PackageIdText => Row.App.AlternativeId is { Length: > 0 } wid
             ? wid
@@ -122,7 +135,7 @@ namespace Ven4Tools.ViewModels
         public string InstallBlockedReason =>
             Row.InstallBlockedReason is { Length: > 0 } reason ? reason
             : Row.JustInstalled && !IsInstalled ? "Только что установлено. Обновите каталог, чтобы программа определилась."
-            : NoOfflineSource ? "Офлайн-режим: установщика нет в кэше, переустановить нечем."
+            : IsInstalled && NoOfflineSource ? "Офлайн-режим: установщика нет в кэше, переустановить нечем."
             : "";
 
         // В офлайне доступность строки «неизвестна» и не блокирует, а установка откажет уже
@@ -167,6 +180,7 @@ namespace Ven4Tools.ViewModels
         public RelayCommand InstallCommand { get; }
         public RelayCommand ReinstallCommand { get; }
         public RelayCommand UninstallCommand { get; }
+        public RelayCommand CancelCommand { get; }
         public RelayCommand TogglePinCommand { get; }
 
         private void RefreshCommands()
@@ -175,6 +189,32 @@ namespace Ven4Tools.ViewModels
             InstallCommand.RaiseCanExecuteChanged();
             ReinstallCommand.RaiseCanExecuteChanged();
             UninstallCommand.RaiseCanExecuteChanged();
+        }
+
+        // Есть только на время самой установки: прерванное удаление оставило бы программу наполовину.
+        private CancellationTokenSource? _installCts;
+
+        public bool CanCancel => _installCts is { IsCancellationRequested: false };
+
+        private void RaiseCanCancelChanged()
+        {
+            OnPropertyChanged(nameof(CanCancel));
+            CancelCommand.RaiseCanExecuteChanged();
+        }
+
+        private void CancelInstall()
+        {
+            var cts = _installCts;
+            if (cts == null) return;
+            string question = IsReinstalling
+                ? "Прервать установку? Прежняя версия уже удалена, программа останется неустановленной."
+                : "Вы действительно хотите прервать установку?";
+            // Пока открыт вопрос, установка может закончиться — отменяем только ту же самую.
+            if (MessageBox.Show(question, "Подтверждение отмены",
+                    System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question) != System.Windows.MessageBoxResult.Yes
+                || !ReferenceEquals(_installCts, cts)) return;
+            cts.Cancel();
+            RaiseCanCancelChanged();
         }
 
         private void RaiseInstallStateChanged()
@@ -243,14 +283,38 @@ namespace Ven4Tools.ViewModels
         {
             StatusText = "Установка...";
             using var installService = new InstallationService();
+            using var cts = new CancellationTokenSource();
+            _installCts = cts;
+            RaiseCanCancelChanged();
             var progress = new Progress<AppInstallProgress>(p => StatusText = p.Status);
-            var result = await installService.InstallAppAsync(
-                Row.App, new[] { "winget", "msstore" }, CancellationToken.None, progress,
-                _installDrive, Row.PinnedVersion, _confirmPmInstall);
+            (bool Success, string Message, AppInstallProgress Progress) result;
+            try
+            {
+                result = await installService.InstallAppAsync(
+                    Row.App, new[] { "winget", "msstore" }, cts.Token, progress,
+                    _installDrive, Row.PinnedVersion, _confirmPmInstall);
+            }
+            catch (OperationCanceledException) when (cts.IsCancellationRequested)
+            {
+                StatusText = "⏹️ Установка отменена";
+                AppLogger.Write($"⏹️ Установка {Row.DisplayName} прервана");
+                // Прерванный установщик мог успеть поставить — пусть каталог перепроверит.
+                InstalledAppsChanges.Bump();
+                Changed = true;
+                return;
+            }
+            finally
+            {
+                _installCts = null;
+                RaiseCanCancelChanged();
+            }
             if (result.Success)
             {
                 Changed = true;
                 Row.IsInstalled = true;
+                // Без пакета winget проверить установку нечем, и пересчёт снял бы отметку:
+                // карточка снова предлагала бы поставить только что поставленное.
+                if (string.IsNullOrEmpty(Row.App.AlternativeId)) Row.JustInstalled = true;
                 // Не «✅ Установлено» поверх всего: сюда входят и «нужна перезагрузка», и
                 // «не удалось подтвердить» — показываем то же, что список.
                 StatusText = result.Progress.Status;
@@ -259,10 +323,11 @@ namespace Ven4Tools.ViewModels
             {
                 StatusText = $"❌ {result.Message}";
             }
-            // Карточку могли закрыть, не дождавшись: итог должен остаться в журнале.
+            // Карточку могли закрыть, не дождавшись: итог должен остаться в журнале и прийти уведомлением.
             AppLogger.Write(result.Success
                 ? $"✅ {Row.DisplayName}: {result.Message}"
                 : $"❌ {Row.DisplayName}: {result.Message}");
+            InstallNotice.Show(Row.DisplayName, result.Success, result.Message);
         }
 
         private async Task<bool> UninstallCoreAsync()

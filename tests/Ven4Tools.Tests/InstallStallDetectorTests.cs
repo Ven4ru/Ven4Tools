@@ -49,6 +49,22 @@ public sealed class InstallStallDetectorTests
     }
 
     [Fact]
+    public void Observe_ЧислаХодаМеняются_НеПрерывает()
+    {
+        var d = new InstallStallDetector(T0, TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(90), ioNoise: 128 * 1024);
+        // Загрузку ведёт служба Windows: байтов winget нет, растёт только число в строке хода.
+        for (int i = 0; i < 80; i++)
+            Assert.Null(d.Observe(T0.AddMinutes(i), 0, 0, InstallStallDetector.ProgressDigits($"  ███▒▒ {i} MB / 100 MB")));
+    }
+
+    [Theory]
+    [InlineData(null, "")]
+    [InlineData("  - ", "")]
+    [InlineData("\r  ██▒ 1.5 MB / 20 MB\r  ███▒ 2.5 MB / 20 MB", "2520")]
+    public void ProgressDigits_ЦифрыПоследнейСтроки(string? line, string expected) =>
+        Assert.Equal(expected, InstallStallDetector.ProgressDigits(line));
+
+    [Fact]
     public void Observe_ТолькоШумВывода_СчитаетсяЗависанием()
     {
         var d = new InstallStallDetector(T0, TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(90), ioNoise: 128 * 1024);

@@ -16,7 +16,7 @@
             <RowDefinition Height="Auto"/>
             <!-- 2 — прогресс-бар поиска -->
             <RowDefinition Height="Auto"/>
-            <!-- 3 — список найденного + чекбокс приоритета -->
+            <!-- 3 — список найденного -->
             <RowDefinition Height="Auto"/>
             <!-- 4 — подпись «Или введите Winget ID вручную» -->
             <RowDefinition Height="Auto"/>
@@ -26,9 +26,7 @@
             <RowDefinition Height="Auto"/>
             <!-- 7 — блок «Своя ссылка» -->
             <RowDefinition Height="Auto"/>
-            <!-- 8 — подсказка по приоритету -->
-            <RowDefinition Height="Auto"/>
-            <!-- 9 — кнопки -->
+            <!-- 8 — кнопки -->
         </Grid.RowDefinitions>
 
         <!-- Заголовок -->
@@ -47,9 +45,9 @@
                      Foreground="{DynamicResource AccentColor}"
                      Margin="0,0,0,4"/>
 
-        <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,0,0,12">
+        <StackPanel Grid.Row="3" Margin="0,0,0,12">
             <ComboBox x:Name="cmbResults"
-                      Height="32" Width="352" Margin="0"
+                      Height="32" Margin="0"
                       SelectionChanged="CmbResults_SelectionChanged">
                 <ComboBox.ItemTemplate>
                     <DataTemplate>
@@ -69,13 +67,6 @@
                     </DataTemplate>
                 </ComboBox.ItemTemplate>
             </ComboBox>
-
-            <CheckBox x:Name="chkPriorityWinget"
-                      Content="Приоритет"
-                      Margin="12,0,0,0"
-                      VerticalAlignment="Center"
-                      IsChecked="False"
-                      ToolTip="Использовать этот источник первым"/>
         </StackPanel>
 
         <!-- Ручной ввод ID -->
@@ -92,34 +83,21 @@
 
         <!-- Своя ссылка -->
         <StackPanel Grid.Row="7">
-            <TextBlock Text="Или укажите свою ссылку:"
+            <TextBlock Text="Или укажите другую ссылку на тот же установщик:"
                        Foreground="{DynamicResource TextSecondary}" FontSize="12" Margin="0,0,0,4"/>
 
-            <StackPanel Orientation="Horizontal">
-                <TextBox x:Name="txtUrl"
-                         Height="32" Padding="8,0" Width="352" VerticalContentAlignment="Center"
-                         TextChanged="TxtUrl_TextChanged"/>
+            <TextBox x:Name="txtUrl"
+                     Height="32" Padding="8,0" VerticalContentAlignment="Center"
+                     TextChanged="TxtUrl_TextChanged"/>
 
-                <CheckBox x:Name="chkPriorityUrl"
-                          Content="Приоритет"
-                          Margin="12,0,0,0"
-                          VerticalAlignment="Center"
-                          IsChecked="False"
-                          ToolTip="Использовать эту ссылку первой"/>
-            </StackPanel>
-
-            <TextBlock Text="например: https://example.com/setup.exe"
-                       Foreground="{DynamicResource TextSecondary}" FontSize="11" Margin="0,4,0,0"/>
+            <TextBlock x:Name="txtUrlHint"
+                       Text="Файл ставится, только если его SHA256 совпадёт с указанным в каталоге. Пример: https://example.com/setup.exe"
+                       TextWrapping="Wrap"
+                       Foreground="{DynamicResource TextSecondary}" FontSize="11" Margin="0,4,0,24"/>
         </StackPanel>
 
-        <!-- Подсказка по приоритету -->
-        <TextBlock Grid.Row="8" Text="Источник с галочкой «Приоритет» будет использоваться первым"
-                   Foreground="{DynamicResource StatusWarning}" FontSize="12"
-                   TextWrapping="Wrap"
-                   Margin="0,16,0,24"/>
-
         <!-- Кнопки: как во всех диалогах клиента — справа, главная последней. -->
-        <StackPanel Grid.Row="9" Orientation="Horizontal" HorizontalAlignment="Right">
+        <StackPanel Grid.Row="8" Orientation="Horizontal" HorizontalAlignment="Right">
             <Button x:Name="btnCancel" Content="Отмена" MinWidth="96" Height="32" Padding="16,0" Margin="0,0,8,0"
                     ToolTip="Закроет окно, не сохраняя альтернативный источник."
                     Click="BtnCancel_Click"/>

@@ -128,9 +128,14 @@ namespace Ven4Tools.Services
         internal const long WingetIoNoise = 128 * 1024;
 
         /// <returns>null — winget завершился сам; иначе причина, по которой он прерван.</returns>
-        private static async Task<string?> WaitForWingetAsync(Process process, CancellationToken token)
+        /// <param name="progressMark">
+        /// Последняя строка вывода: числа в ней меняются — загрузка идёт, даже если качает служба
+        /// Windows вне дерева winget.
+        /// </param>
+        internal static async Task<string?> WaitForWingetAsync(
+            Process process, CancellationToken token, TimeSpan? hardLimit = null, Func<string?>? progressMark = null)
         {
-            var detector = new InstallStallDetector(DateTime.UtcNow, WingetIdleLimit, WingetHardLimit, WingetIoNoise);
+            var detector = new InstallStallDetector(DateTime.UtcNow, WingetIdleLimit, hardLimit ?? WingetHardLimit, WingetIoNoise);
             var loop = new DownloadLoopDetector();
             string downloads = Path.Combine(Path.GetTempPath(), "WinGet");
             var nextSample = DateTime.UtcNow;
@@ -147,8 +152,9 @@ namespace Ven4Tools.Services
                 {
                     nextSample = DateTime.UtcNow + WingetSampleInterval;
                     var (io, sizes) = await Task.Run(() =>
-                        (ProcessActivityProbe.Sample(process.Id, null), ProcessActivityProbe.FolderSizes(downloads)));
-                    string? reason = loop.Observe(sizes) ?? detector.Observe(DateTime.UtcNow, io, sizes.Values.Sum());
+                        (ProcessActivityProbe.Sample(process.Id, null) + ProcessActivityProbe.MsiIoBytes(), ProcessActivityProbe.FolderSizes(downloads)));
+                    string? reason = loop.Observe(sizes) ?? detector.Observe(
+                        DateTime.UtcNow, io, sizes.Values.Sum(), InstallStallDetector.ProgressDigits(progressMark?.Invoke()));
                     if (reason != null && !process.HasExited)
                     {
                         try { process.Kill(entireProcessTree: true); } catch { }
@@ -169,33 +175,13 @@ namespace Ven4Tools.Services
         private async Task<bool> RunWingetUnelevatedAsync(string appId, string source, string? version, CancellationToken token)
         {
             if (!string.IsNullOrEmpty(version) && !CommandLineGuard.ValidateId(version)) return false;
-            var wingetExe = TrustedExecutablePaths.ResolveWinget();
-            if (wingetExe == null) return false;
             var args = new System.Collections.Generic.List<string> { "install", "--id", appId, "-e", "--source", source };
             if (!string.IsNullOrEmpty(version)) { args.Add("--version"); args.Add(version); }
             args.AddRange(WingetArgs.Modify());
             if (ProfileService.Current.SilentInstall) args.Add("--silent");
 
-            var startedUtc = DateTime.UtcNow;
-            if (!UnelevatedLauncher.TryStart(wingetExe, string.Join(" ", args.Select(AppUninstallService.QuoteArg))))
-                return false;
             Log($"🔁 Winget ({source}, {appId}): установщик не работает от имени администратора — повтор без повышения прав");
-
-            await Task.Delay(3000, CancellationToken.None); // оболочке нужно время, чтобы процесс появился
-            var deadline = DateTime.UtcNow + WingetHardLimit;
-            while (DateTime.UtcNow < deadline && AppUninstallService.CountStartedSince("winget", null, startedUtc, kill: false) > 0)
-            {
-                if (token.IsCancellationRequested)
-                {
-                    AppUninstallService.CountStartedSince("winget", null, startedUtc, kill: true);
-                    token.ThrowIfCancellationRequested();
-                }
-                await Task.Delay(1000, CancellationToken.None);
-            }
-            int killed = AppUninstallService.CountStartedSince("winget", null, startedUtc, kill: true);
-            if (killed > 0)
-                Log($"⏱️ Winget [{appId}]: установка без прав администратора не завершилась за {WingetHardLimit.TotalMinutes:0} мин — процесс прерван");
-            return true;
+            return await UnelevatedWinget.RunAsync(args, "install", appId, Log, token);
         }
 
         // Возвращает признак перезагрузки отдельно от общего Ok (0 и 3010 — оба
@@ -287,10 +273,12 @@ namespace Ven4Tools.Services
 
             using (var process = new Process { StartInfo = psi, EnableRaisingEvents = true })
             {
+                string? lastOutput = null;
                 process.OutputDataReceived += (s, e) =>
                 {
                     if (!string.IsNullOrEmpty(e.Data) && !token.IsCancellationRequested)
                     {
+                        lastOutput = e.Data;
                         Log($"Winget [{appId}]: {e.Data}");
                     }
                 };
@@ -326,7 +314,7 @@ namespace Ven4Tools.Services
 
                 // Общий хелпер (см. InstallationService.cs) — killает всё дерево процессов
                 // при отмене вместо того, чтобы выбросить исключение прямо из паузы.
-                string? stalled = await WaitForWingetAsync(process, token);
+                string? stalled = await WaitForWingetAsync(process, token, progressMark: () => lastOutput);
                 if (stalled != null)
                 {
                     Log($"⏱️ Winget [{appId}]: {stalled} — процесс прерван");

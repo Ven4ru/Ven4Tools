@@ -87,6 +87,9 @@ namespace Ven4Tools.ViewModels
             catch (Exception ex)
             {
                 AppLogger.Write(ex, "DiagnosticsViewModel.RefreshDiskHealth");
+                // Прошлые данные — уже не проверка: вердикт по ним дал бы «всё в порядке».
+                _lastDiskReadings = Array.Empty<DiskHealthReading>();
+                _lastRunIncomplete = true;
                 DiskHealthStatusText = "Не удалось прочитать данные дисков — подробности в логе";
             }
             finally { IsReadingDiskHealth = false; }

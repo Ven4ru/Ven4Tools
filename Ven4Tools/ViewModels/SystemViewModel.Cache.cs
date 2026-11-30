@@ -354,7 +354,7 @@ namespace Ven4Tools.ViewModels
                 OfflineService.EnsureCacheDir();
 
                 var http = _httpClient;
-                int done = 0, total = selected.Count, errors = 0;
+                int done = 0, saved = 0, total = selected.Count, errors = 0;
 
                 foreach (var item in selected)
                 {
@@ -379,7 +379,7 @@ namespace Ven4Tools.ViewModels
                     try
                     {
                         bool ok = await OfflineService.CacheInstallerDirectAsync(app, http, progress, token);
-                        if (!ok) errors++;
+                        if (ok) saved++; else errors++;
                     }
                     catch (OperationCanceledException) { break; }
                     catch (Exception ex)
@@ -393,8 +393,9 @@ namespace Ven4Tools.ViewModels
                 }
 
                 string summary = token.IsCancellationRequested
-                    ? $"⏹ Остановлено. Скачано: {done}/{total}"
-                    : $"✅ Готово: {done}/{total}{(errors > 0 ? $", ошибок: {errors}" : "")}";
+                    ? $"⏹ Остановлено. Скачано: {saved}/{total}"
+                    : errors > 0 ? $"⚠ Скачано: {saved}/{total}, ошибок: {errors}"
+                    : $"✅ Готово: {saved}/{total}";
                 AppendCacheLog($"\n{summary}\n");
                 AppLogger.Write(summary);
             }

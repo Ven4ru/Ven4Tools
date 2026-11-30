@@ -464,6 +464,48 @@ namespace Ven4Tools.ViewModels
 
         public string? PinnedVersion => SelectedVersionOption == "Последняя" ? null : SelectedVersionOption;
 
+        /// <summary>Самая новая версия из списка winget; null, пока список не загружен.</summary>
+        public string? LatestVersion { get; private set; }
+
+        /// <summary>Версия, до которой программу можно обновить; null — обновления нет.</summary>
+        public string? UpdateVersion { get; set; }
+
+        /// <summary>
+        /// Подставляет список версий, сохраняя выбранную. false — выбранной в списке нет,
+        /// строка вернулась к «Последней».
+        /// </summary>
+        public bool SetVersions(System.Collections.Generic.IReadOnlyList<string> versions)
+        {
+            string? pinned = PinnedVersion;
+            bool kept = pinned == null || System.Linq.Enumerable.Contains(versions, pinned);
+            VersionOptions.Clear();
+            VersionOptions.Add("Последняя");
+            foreach (var v in versions) VersionOptions.Add(v);
+            LatestVersion = versions.Count > 0 ? versions[0] : null;
+            SelectedVersionOption = kept && pinned != null ? pinned : "Последняя";
+            IsVersionComboEnabled = true;
+            return kept;
+        }
+
+        /// <summary>Возвращает выбранную раньше версию, не дожидаясь списка winget.</summary>
+        public void RestoreVersion(string version)
+        {
+            if (!VersionOptions.Contains(version)) VersionOptions.Add(version);
+            SelectedVersionOption = version;
+            IsVersionComboEnabled = true;
+        }
+
+        /// <summary>Сменился пакет: версии прежнего пакета к нему не относятся.</summary>
+        public void ResetVersions()
+        {
+            VersionOptions.Clear();
+            VersionOptions.Add("Последняя");
+            LatestVersion = null;
+            SelectedVersionOption = "Последняя";
+            IsVersionComboEnabled = false;
+            OnPropertyChanged(nameof(ShowVersionCombo));
+        }
+
         private bool _isVersionComboEnabled;
         public bool IsVersionComboEnabled
         {

@@ -69,7 +69,7 @@ namespace Ven4Tools.Services
             _cpuLoad.Clear(); _gpuLoad.Clear();
             bool fps = PresentMonService.Instance.Start();
             _window = new OverlayWindow();
-            _window.SetLines(new[] { fps ? "FPS  …" : Tr("FPS: нужен счётчик (кнопка в «Диагностике»)") });
+            _window.SetLines(new[] { fps ? "FPS  …" : NoFpsText() });
             _window.Show();
             _timer ??= new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             _timer.Tick += OnTick;
@@ -117,14 +117,14 @@ namespace Ven4Tools.Services
                 if (IsExtended)
                 {
                     var lines = ExtendedOverlay.Build(raw, frames, ReadRam(), _session, DateTime.Now).ToList();
-                    if (!counter) lines[0] = new OverlayLine(Tr("FPS: нужен счётчик (кнопка в «Диагностике»)"), OverlayLineStyle.Header);
+                    if (!counter) lines[0] = new OverlayLine(NoFpsText(), OverlayLineStyle.Header);
                     _window.SetExtended(lines, recent, _cpuLoad.ToList(), _gpuLoad.ToList());
                 }
                 else
                 {
                     var lines = new List<string>
                     {
-                        !counter ? Tr("FPS: нужен счётчик (кнопка в «Диагностике»)")
+                        !counter ? NoFpsText()
                         : frames.Fps != null ? $"FPS  {Math.Round(frames.Fps.Value):0}" : "FPS  —"
                     };
                     lines.AddRange(HardwareSnapshotBuilder.OverlayLines(raw));
@@ -139,6 +139,12 @@ namespace Ven4Tools.Services
             }
             finally { _ticking = false; }
         }
+
+        // Кнопка установки в «Диагностике» видна, только пока счётчика нет: при установленном,
+        // но не запустившемся отсылать к ней нельзя.
+        private static string NoFpsText() => PresentMonService.FindExecutable() == null
+            ? Tr("FPS: нужен счётчик (кнопка в «Диагностике»)")
+            : Tr("FPS: счётчик не запустился (подробности в журнале)");
 
         private static void Push(Queue<double> history, float? value)
         {

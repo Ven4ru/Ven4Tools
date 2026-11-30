@@ -189,20 +189,9 @@ namespace Ven4Tools.ViewModels
                 _appManager.ReloadHiddenApps();
                 _appManager.ApplyAlternativesToCatalog(_catalog);
 
-                BuildRows();
-                BuildCategoryHeaders();
-                ApplyCategorySourceHeaders();
-                ApplyProfileFilters();
+                RebuildList();
                 Log($"📦 Загружено приложений: {_catalog.Apps.Count}");
                 Log("✅ Каталог успешно обновлён");
-                // Строки новые: без этого вместо значков до перезапуска стояли буквы, а в строке
-                // состояния висела ошибка прошлой попытки.
-                LoadRowIcons();
-                StatusText = $"Загружено {Apps.Count} приложений";
-
-                _ = InitialLoadAvailabilityAsync().ContinueWith(
-                    t => Log($"❌ Ошибка фоновой загрузки каталога: {t.Exception?.GetBaseException().Message}"),
-                    TaskContinuationOptions.OnlyOnFaulted);
             }
             catch (Exception ex)
             {
@@ -210,6 +199,46 @@ namespace Ven4Tools.ViewModels
                 if (Apps.Count == 0)
                     ShowCatalogError($"Обновление прервано ошибкой: {ex.Message}\nНажмите «Повторить загрузку».");
             }
+        }
+
+        private void RebuildList()
+        {
+            BuildRows();
+            BuildCategoryHeaders();
+            ApplyCategorySourceHeaders();
+            ApplyProfileFilters();
+            // Строки новые: без этого вместо значков до перезапуска стояли буквы, а в строке
+            // состояния висела ошибка прошлой попытки.
+            LoadRowIcons();
+            StatusText = $"Загружено {Apps.Count} приложений";
+
+            _ = InitialLoadAvailabilityAsync().ContinueWith(
+                t => Log($"❌ Ошибка фоновой загрузки каталога: {t.Exception?.GetBaseException().Message}"),
+                TaskContinuationOptions.OnlyOnFaulted);
+        }
+
+        /// <summary>
+        /// Импорт настроек сменил файлы на диске, а каталог держит их в памяти: без перечитывания
+        /// первая же звезда или «Скрыть» записали бы старое поверх импортированного.
+        /// </summary>
+        private void ApplyImportedSettings(IReadOnlyList<AppInfo> userApps)
+        {
+            _favoritesService = new FavoritesService();
+            _ignoredUpdatesService = new IgnoredUpdatesService();
+            foreach (var row in Apps)
+            {
+                row.IsFavorite = _favoritesService.IsFavorite(row.AppId);
+                ApplyUpdateMark(row);
+            }
+
+            foreach (var app in userApps)
+                if (_appManager.GetAppById(app.Id) == null) _appManager.AddUserApp(app);
+            _appManager.LoadAlternativeSources();
+            _appManager.ReloadHiddenApps();
+
+            // Идущая пачка держит строки: список пересоберётся по «Обновить каталог».
+            if (_catalog == null || _catalogLoading || IsInstalling) AppsView.Refresh();
+            else RebuildList();
         }
 
         private void LoadRowIcons()
@@ -296,9 +325,9 @@ namespace Ven4Tools.ViewModels
 
             // Вместе с отметкой — выбранная версия: иначе после «Обновить каталог» галочка
             // оставалась, а ставилась последняя.
-            // Версии приходят позже (FetchVersionsForRowAsync) — там выбор и возвращается.
+            var pinnedVersions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var pinned in Apps.Where(a => a.PinnedVersion != null))
-                _pinnedVersions[pinned.AppId] = pinned.PinnedVersion!;
+                pinnedVersions[pinned.AppId] = pinned.PinnedVersion!;
 
             Apps.Clear();
 
@@ -333,6 +362,7 @@ namespace Ven4Tools.ViewModels
                         CatalogSizeText = catalogApp.Size
                     };
                     row.IsFavorite = _favoritesService.IsFavorite(row.AppId);
+                    if (pinnedVersions.TryGetValue(row.AppId, out string? version)) row.RestoreVersion(version);
                     // Отметку возвращаем ДО подписки на SelectionChanged: иначе
                     // восстановление выбора выглядело бы как действие пользователя
                     // и лишний раз дёргало пересчёт SelectedCount на каждую строку.
@@ -411,7 +441,9 @@ namespace Ven4Tools.ViewModels
 
         private void AddUserApp(AppInfo app)
         {
-            if (!app.IsUserAdded) _appManager.AddUserApp(app);
+            // Не по IsUserAdded: найденное в winget и Chocolatey приходит уже с этим признаком,
+            // не сохранялось и пропадало после перезапуска.
+            if (_appManager.GetAppById(app.Id) == null) _appManager.AddUserApp(app);
             var row = new AppRowViewModel(app) { IsFavorite = _favoritesService.IsFavorite(app.Id) };
             row.SelectionChanged += OnRowSelectionChanged;
             Apps.Add(row);

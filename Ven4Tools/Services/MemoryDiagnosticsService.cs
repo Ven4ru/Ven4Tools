@@ -70,6 +70,7 @@ namespace Ven4Tools.Services
                 catch (Exception ex)
                 {
                     AppLogger.Write(ex, "MemoryDiagnosticsService.ReadLastResult");
+                    SystemHealthService.NoteReadFailure();
                     return null;
                 }
             });

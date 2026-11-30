@@ -68,6 +68,8 @@ public sealed class AvailabilityCheckerRegionTests
 
     [Theory]
     [InlineData("9NKSQGP7F2NH", true)]
+    [InlineData("XP89DCGQ3K6VLD", true)]
+    [InlineData("AB89DCGQ3K6VLD", false)]
     [InlineData("Mozilla.Firefox", false)]
     [InlineData("rustdesk", false)]
     [InlineData("9nksqgp7f2nh", false)]

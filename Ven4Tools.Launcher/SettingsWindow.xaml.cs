@@ -65,6 +65,7 @@ namespace Ven4Tools.Launcher
             rbAutoUpdateManual.IsChecked   = !autoUpdateClient;
             rbAutoUpdateAuto.IsChecked     = autoUpdateClient;
             _suppressToggleChange = false;
+            UpdateAutoUpdateNote();
 
             // Порядок пунктов ComboBox совпадает с порядком членов enum DownloadSource:
             // индекс == (int)значение.
@@ -73,9 +74,15 @@ namespace Ven4Tools.Launcher
             _suppressSourceChange = false;
         }
 
+        // «Автоматически» без фоновой проверки не сработает — говорим об этом рядом с переключателем.
+        private void UpdateAutoUpdateNote() =>
+            txtAutoUpdateNote.Visibility = rbAutoUpdateAuto.IsChecked == true && chkBackgroundUpdates.IsChecked != true
+                ? Visibility.Visible : Visibility.Collapsed;
+
         private void ChkBackgroundUpdates_Changed(object sender, RoutedEventArgs e)
         {
             if (_suppressToggleChange) return;
+            UpdateAutoUpdateNote();
             _owner.OnBackgroundUpdatesChanged(chkBackgroundUpdates.IsChecked == true);
         }
 
@@ -97,6 +104,7 @@ namespace Ven4Tools.Launcher
         private void RbAutoUpdateMode_Changed(object sender, RoutedEventArgs e)
         {
             if (_suppressToggleChange) return;
+            UpdateAutoUpdateNote();
             _owner.OnAutoUpdateClientChanged(rbAutoUpdateAuto.IsChecked == true);
         }
 

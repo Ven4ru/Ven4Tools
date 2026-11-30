@@ -54,6 +54,11 @@
                          Checked="RbAutoUpdateMode_Changed">
                 <TextBlock Text="Автоматически"/>
             </RadioButton>
+            <!-- Н14: без фоновой проверки автообновление узнать о версии не может. -->
+            <TextBlock x:Name="txtAutoUpdateNote" Visibility="Collapsed"
+                       Text="Автоматическое обновление работает, только пока включена проверка обновлений в фоне."
+                       TextWrapping="Wrap" FontSize="11"
+                       Foreground="{StaticResource StatusWarning}" Margin="0,2,0,0"/>
 
             <TextBlock Text="ИСТОЧНИК ЗАГРУЗКИ" Style="{StaticResource EyebrowStyle}" Margin="0,20,0,8"/>
             <ComboBox x:Name="cmbDownloadSource" Margin="0,4"

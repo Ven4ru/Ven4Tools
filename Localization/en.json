@@ -736,6 +736,10 @@
     "t": "FPS: counter needed (button in Diagnostics)"
   },
   {
+    "s": "FPS: счётчик не запустился (подробности в журнале)",
+    "t": "FPS: the counter did not start (see the log for details)"
+  },
+  {
     "s": "Firefox-форк с максимальной приватностью и без телеметрии.",
     "t": "Firefox fork with maximum privacy and no telemetry."
   },
@@ -810,6 +814,10 @@
   {
     "s": "Office уже установлен? Посмотрите состояние его лицензии.",
     "t": "Office already installed? Check its license status."
+  },
+  {
+    "s": "OneDrive будет удалён: синхронизация остановится, файлы в облаке и папка OneDrive на диске останутся.\n\nУдалить OneDrive?",
+    "t": "OneDrive will be removed: syncing will stop; files in the cloud and the OneDrive folder on disk will stay.\n\nRemove OneDrive?"
   },
   {
     "s": "OneDrive не удалился: запись об установке осталась. Подробности — в журнале.",
@@ -1116,6 +1124,10 @@
     "t": "Ven4Tools — before updating all apps"
   },
   {
+    "s": "Ven4Tools — перед обновлением программ",
+    "t": "Ven4Tools — before updating apps"
+  },
+  {
     "s": "Ven4Tools — перед очисткой системы",
     "t": "Ven4Tools — before system cleanup"
   },
@@ -1384,6 +1396,10 @@
     "t": "[App] The install job was interrupted by an error"
   },
   {
+    "s": "[AutoUpdate] winget upgrade: код {0}, таблицы нет",
+    "t": "[AutoUpdate] winget upgrade: code {0}, no table"
+  },
+  {
     "s": "[AvailabilityChecker] Chocolatey-проверка ошибка для {0}: {1}",
     "t": "[AvailabilityChecker] Chocolatey check error for {0}: {1}"
   },
@@ -1414,6 +1430,10 @@
   {
     "s": "[AvailabilityChecker] Не удалось разобрать размер из вывода winget: {0}",
     "t": "[AvailabilityChecker] Could not parse size from winget output: {0}"
+  },
+  {
+    "s": "[AvailableUpdates] winget upgrade: код {0}, таблицы нет — число обновлений неизвестно",
+    "t": "[AvailableUpdates] winget upgrade: code {0}, no table — number of updates unknown"
   },
   {
     "s": "[BUG] Проблема в версии {0}",
@@ -1716,6 +1736,10 @@
     "t": "[PresetService] Saving local presets: {0}"
   },
   {
+    "s": "[ProfileExportService] Import (источники): {0}",
+    "t": "[ProfileExportService] Import (sources): {0}"
+  },
+  {
     "s": "[ProfileExportService] Import (обновление сервисов): {0}",
     "t": "[ProfileExportService] Import (refreshing services): {0}"
   },
@@ -1790,6 +1814,10 @@
   {
     "s": "[UnelevatedLauncher] Не удалось запустить без прав администратора: {0}",
     "t": "[UnelevatedLauncher] Could not start without administrator rights: {0}"
+  },
+  {
+    "s": "[UnelevatedWinget] Список процессов winget: {0}",
+    "t": "[UnelevatedWinget] winget process list: {0}"
   },
   {
     "s": "[UpdateBg] winget upgrade не ответил — число обновлений неизвестно",
@@ -1928,6 +1956,10 @@
     "t": "[WindowsUpdate] The wuauserv service was disabled — enabled (startup type “Manual”) at the user's request"
   },
   {
+    "s": "[WingetImportFile] Список пакетов не прочитан: {0}",
+    "t": "[WingetImportFile] Could not read the package list: {0}"
+  },
+  {
     "s": "[WingetVersionsService] Получение списка версий «{0}»: {1}",
     "t": "[WingetVersionsService] Getting version list for “{0}”: {1}"
   },
@@ -1938,6 +1970,10 @@
   {
     "s": "[{0}] Оригинал «{1}» в учёте владения не разобран: {2} — возвращаю по своей записи.",
     "t": "[{0}] Original of “{1}” in the ownership ledger could not be parsed: {2} — restoring from own record."
+  },
+  {
+    "s": "[{0}] Службу «{1}» держит ещё один применённый твик — она останется отключённой, пока не возвращён и он.",
+    "t": "[{0}] Service “{1}” is also held by another applied tweak — it stays disabled until that one is reverted too."
   },
   {
     "s": "[Автозагрузка] {0}: {1} ({2})",
@@ -1974,6 +2010,14 @@
   {
     "s": "[Автозагрузка] Не прочитана папка автозагрузки: {0}",
     "t": "[Startup] Startup folder not read: {0}"
+  },
+  {
+    "s": "[Автозагрузка] Отметка «{0}» не прочитана: {1}",
+    "t": "[Startup] Mark “{0}” not read: {1}"
+  },
+  {
+    "s": "[Автозагрузка] Отметка «{0}» не снята: {1}",
+    "t": "[Startup] Mark “{0}” not cleared: {1}"
   },
   {
     "s": "[Автозагрузка] Папка планировщика не прочитана: {0}",
@@ -2308,6 +2352,10 @@
     "t": "[Cleanup] Could not get the Appx package list: timeout or cancellation"
   },
   {
+    "s": "[Персонализация] {0} не прочитан: {1}",
+    "t": "[Personalization] {0} not read: {1}"
+  },
+  {
     "s": "[Персонализация] Клиент после отката не завершён: {0}",
     "t": "[Personalization] Client was not closed after the revert: {0}"
   },
@@ -2476,6 +2524,10 @@
     "t": "[Network] DNS check skipped: paranoid mode"
   },
   {
+    "s": "[Сеть] netsh dump не завершился за минуту",
+    "t": "[Network] netsh dump did not finish within a minute"
+  },
+  {
     "s": "[Сеть] {0}",
     "t": "[Network] {0}"
   },
@@ -2514,6 +2566,14 @@
   {
     "s": "[Сеть] Пинг пропущен: параноидальный режим",
     "t": "[Network] Ping skipped: paranoid mode"
+  },
+  {
+    "s": "[Сеть] Прежние настройки не сохранены: {0}",
+    "t": "[Network] Previous settings not saved: {0}"
+  },
+  {
+    "s": "[Сеть] Прежние настройки сохранены: {0}. Вернуть: netsh -f \"{1}\"",
+    "t": "[Network] Previous settings saved: {0}. To restore: netsh -f \"{1}\""
   },
   {
     "s": "[Сеть] Проверка сервисов пропущена: параноидальный режим",
@@ -2684,6 +2744,10 @@
     "t": "winget hung (the download or installer showed no signs of activity) and was stopped by the client."
   },
   {
+    "s": "winget не найден или не запустился",
+    "t": "winget not found or did not start"
+  },
+  {
     "s": "winget не найден или не ответил — обновления не проверены",
     "t": "winget not found or did not respond — updates not checked"
   },
@@ -2698,6 +2762,10 @@
   {
     "s": "winget не найден.",
     "t": "winget not found."
+  },
+  {
+    "s": "winget не нашёл программу, и в списке программ Windows нет записи с таким именем. Обновите список: возможно, она уже удалена. Если нет, удалите её через «Параметры» Windows.",
+    "t": "winget did not find the app, and the Windows app list has no entry with this name. Refresh the list: it may already be uninstalled. If not, uninstall it through Windows Settings."
   },
   {
     "s": "winget не ответил вовремя",
@@ -2726,6 +2794,10 @@
   {
     "s": "{0}\n\n{1}\n\nУдалить?",
     "t": "{0}\n\n{1}\n\nDelete?"
+  },
+  {
+    "s": "{0}\n\nНастройки применены.",
+    "t": "{0}\n\nSettings applied."
   },
   {
     "s": "{0}\n\nНастройки применены. Избранное обновится после перезапуска приложения.",
@@ -3004,6 +3076,14 @@
     "t": "{0}: the secure connection fails certificate validation — this happens when traffic is intercepted by an antivirus with HTTPS scanning or by an ISP/organization filter."
   },
   {
+    "s": "{0}: недопустимая ссылка",
+    "t": "{0}: invalid link"
+  },
+  {
+    "s": "{0}: недопустимый Winget ID",
+    "t": "{0}: invalid Winget ID"
+  },
+  {
     "s": "{0}: сверить CDN и GitHub не удалось — нет данных (CDN: {1}, GitHub: {2}).",
     "t": "{0}: could not compare the CDN and GitHub — no data (CDN: {1}, GitHub: {2})."
   },
@@ -3036,12 +3116,24 @@
     "t": "{0}; other files left untouched: {1}"
   },
   {
+    "s": "{0}Источников установки: {1}",
+    "t": "{0}Install sources: {1}"
+  },
+  {
     "s": "{0}Не найдено в текущем каталоге: {1}Возможно, набор собран при более широкой области каталога — проверьте её в настройках.",
     "t": "{0}Not found in the current catalog: {1}The set may have been made with a wider catalog scope — check it in Settings."
   },
   {
+    "s": "{0}Не перенесено источников: {1}, причины в журнале",
+    "t": "{0}Sources not imported: {1}, see the log for the reasons"
+  },
+  {
     "s": "{0}Папка: {1}",
     "t": "{0}Folder: {1}"
+  },
+  {
+    "s": "{0}Сейчас нельзя отметить: {1}",
+    "t": "{0}Cannot be selected right now: {1}"
   },
   {
     "s": "{0}Сейчас нельзя отметить: {1}Эти приложения недоступны или только что установлены.",
@@ -3134,6 +3226,10 @@
   {
     "s": "Автоматическое обновление клиента ждёт сети без лимита трафика, если Windows отмечает подключение как лимитное (модем, точка доступа на телефоне, роуминг). Ручное обновление работает всегда.",
     "t": "Automatic client updates wait for an unmetered network if Windows marks the connection as metered (modem, phone hotspot, roaming). Manual updates always work."
+  },
+  {
+    "s": "Автоматическое обновление работает, только пока включена проверка обновлений в фоне.",
+    "t": "Automatic updates work only while background update checks are on."
   },
   {
     "s": "Автообновление программ",
@@ -3514,6 +3610,10 @@
   {
     "s": "В «{0}» нет папки sources\\sxs.\n\nВыберите корень установочной флешки Windows (или подключённого образа) той же версии, что установлена на компьютере.",
     "t": "“{0}” has no sources\\sxs folder.\n\nSelect the root of a Windows installation USB drive (or a mounted image) of the same version as the one installed on the computer."
+  },
+  {
+    "s": "В архиве есть источники установки:\n\n{0}\n\nПеренесите их, только если файл ваш. Перенести?",
+    "t": "The archive contains install sources:\n\n{0}\n\nImport them only if the file is yours. Import?"
   },
   {
     "s": "В архиве не найдено файлов настроек Ven4Tools.",
@@ -4180,6 +4280,10 @@
     "t": "The selected apps are unavailable right now: {0}"
   },
   {
+    "s": "Выбранный Office в системе не найден. Если установщик Office ещё работает, дождитесь его завершения.",
+    "t": "The selected Office was not found in the system. If the Office installer is still running, wait for it to finish."
+  },
+  {
     "s": "Выбрано приложений: {0}",
     "t": "Apps selected: {0}"
   },
@@ -4580,6 +4684,10 @@
     "t": "It is unknown where the enable flag for this entry is stored."
   },
   {
+    "s": "Для этой программы ссылка недоступна: в каталоге нет SHA256, проверить скачанный файл нечем.",
+    "t": "A link is not available for this app: the catalog has no SHA256, so the downloaded file cannot be verified."
+  },
+  {
     "s": "Для этой сети QR-код не строится.",
     "t": "A QR code cannot be built for this network."
   },
@@ -4602,6 +4710,10 @@
   {
     "s": "Добавить установщик",
     "t": "Add installer"
+  },
+  {
+    "s": "Добавленные программы: каталог не загружен, сверить не с чем",
+    "t": "Added apps: the catalog is not loaded, nothing to check against"
   },
   {
     "s": "Добавляет winget флаг --silent. Действует только когда приложение ставится через winget, и только если сам пакет поддерживает тихий режим — иначе окно установщика всё равно появится. На установку через Chocolatey не влияет. Для прямых ссылок флаги тихого режима берутся из каталога, а этот флажок используется лишь как запасной вариант, когда в каталоге они не указаны.",
@@ -4796,8 +4908,16 @@
     "t": "App updates are available, everything else is fine."
   },
   {
+    "s": "Есть обновления программ, остальное проверено не полностью.",
+    "t": "App updates are available, the rest is not fully checked."
+  },
+  {
     "s": "Есть патчи Windows, остальное в порядке.",
     "t": "Windows updates are available, everything else is fine."
+  },
+  {
+    "s": "Есть патчи Windows, остальное проверено не полностью.",
+    "t": "Windows updates are available, the rest is not fully checked."
   },
   {
     "s": "Ещё не запускалось.",
@@ -4974,6 +5094,10 @@
   {
     "s": "Записано",
     "t": "Written"
+  },
+  {
+    "s": "Записей нет. Здесь появятся программы, установленные и обновлённые через Ven4Tools.",
+    "t": "No entries yet. Apps installed and updated through Ven4Tools will appear here."
   },
   {
     "s": "Записей нет. Здесь появятся программы, установленные и удалённые через Ven4Tools.",
@@ -5228,6 +5352,10 @@
     "t": "Or enter a Winget ID manually:"
   },
   {
+    "s": "Или укажите другую ссылку на тот же установщик:",
+    "t": "Or enter another link to the same installer:"
+  },
+  {
     "s": "Или укажите свою ссылку:",
     "t": "Or enter your own link:"
   },
@@ -5414,6 +5542,10 @@
   {
     "s": "Источники",
     "t": "Sources"
+  },
+  {
+    "s": "Источники установки: больше {0}, показать и проверить все нельзя",
+    "t": "Install sources: more than {0}, too many to show and check"
   },
   {
     "s": "Итальянский (it-it)",
@@ -6288,6 +6420,10 @@
     "t": "Settings"
   },
   {
+    "s": "Настройки применены.",
+    "t": "Settings applied."
+  },
+  {
     "s": "Настройки — Ven4Tools Launcher",
     "t": "Settings — Ven4Tools Launcher"
   },
@@ -6322,6 +6458,10 @@
   {
     "s": "Не оставляйте флешку без присмотра и удалите папку, когда она больше не нужна.",
     "t": "Do not leave the USB drive unattended, and delete the folder when you no longer need it."
+  },
+  {
+    "s": "Не перенесено источников: {0}, причины в журнале",
+    "t": "Sources not imported: {0}, see the log for the reasons"
   },
   {
     "s": "Не поддерживается: {0}.",
@@ -6502,6 +6642,10 @@
   {
     "s": "Не удалось найти установщик в последнем релизе.\nЛаунчер продолжит работу в переносном режиме.",
     "t": "Could not find the installer in the latest release.\nThe launcher will keep running in portable mode."
+  },
+  {
+    "s": "Не удалось обновить: ",
+    "t": "Failed to update: "
   },
   {
     "s": "Не удалось определить SID текущего пользователя.",
@@ -6688,6 +6832,10 @@
     "t": "Could not save the report: {0}"
   },
   {
+    "s": "Не удалось сохранить прежние сетевые настройки. Сбросить сеть без этой записи?",
+    "t": "Could not save the previous network settings. Reset the network without this record?"
+  },
+  {
     "s": "Не удалось сохранить текущий регион Windows, поэтому установка Office остановлена: без этой записи регион нельзя было бы вернуть после сбоя. Подробности — в журнале.",
     "t": "Could not save the current Windows region, so the Office installation was stopped: without this record, the region could not be restored after a failure. Details are in the log."
   },
@@ -6762,6 +6910,10 @@
   {
     "s": "Невалидное значение региона (OfficeCC): {0}",
     "t": "Invalid region value (OfficeCC): {0}"
+  },
+  {
+    "s": "Невалидное значение региона ({0}): {1}",
+    "t": "Invalid region value ({0}): {1}"
   },
   {
     "s": "Неверный параметр команды DISM.",
@@ -7052,6 +7204,10 @@
     "t": "Nothing selected."
   },
   {
+    "s": "Ничего не найдено. Измените поиск или фильтр.",
+    "t": "Nothing found. Change the search or filter."
+  },
+  {
     "s": "Ничего не требует внимания.",
     "t": "Nothing needs attention."
   },
@@ -7200,6 +7356,10 @@
     "t": "Update all apps via winget?\n\nApps that are skipped (\uD83D\uDD15) or excluded from auto-update will be updated too. This may take a long time."
   },
   {
+    "s": "Обновить все приложения через winget?\n\nПропущенные (\uD83D\uDD15) и исключённые из автообновления не обновляются. Это может занять продолжительное время.",
+    "t": "Update all apps via winget?\n\nApps that are skipped (\uD83D\uDD15) or excluded from auto-update are not updated. This may take a long time."
+  },
+  {
     "s": "Обновить все приложения через winget?\n\nЭто может занять продолжительное время.",
     "t": "Update all apps via winget?\n\nThis may take a long time."
   },
@@ -7300,12 +7460,20 @@
     "t": "Updates have not been checked yet"
   },
   {
+    "s": "Обновления проверены не полностью.",
+    "t": "Updates are not fully checked."
+  },
+  {
     "s": "Обновления программ",
     "t": "App updates"
   },
   {
     "s": "Обновлено программ: {0}.",
     "t": "Apps updated: {0}."
+  },
+  {
+    "s": "Обновлено: ",
+    "t": "Updated: "
   },
   {
     "s": "Обновлено: {0}, не удалось: {1}. Подробности — в журнале.",
@@ -8056,6 +8224,10 @@
     "t": "Cleaning up the component store (DISM) — this can take up to half an hour…"
   },
   {
+    "s": "Очищено не всё, подробности в журнале. Нажмите «Посчитать», чтобы увидеть новые размеры.",
+    "t": "Not everything was cleaned, see the log for details. Click “Calculate” to see the new sizes."
+  },
+  {
     "s": "Ошибка",
     "t": "Error"
   },
@@ -8146,6 +8318,10 @@
   {
     "s": "Ошибка проверки обновлений лаунчера: {0}",
     "t": "Launcher update check failed: {0}"
+  },
+  {
+    "s": "Ошибка проверки обновлений программ",
+    "t": "App update check error"
   },
   {
     "s": "Ошибка проверки обновления клиента: {0}",
@@ -8598,6 +8774,10 @@
   {
     "s": "По данным OSPP.VBS из папки Office или службы лицензирования.",
     "t": "According to OSPP.VBS from the Office folder or the licensing service."
+  },
+  {
+    "s": "По данным последней проверки.",
+    "t": "According to the latest check."
   },
   {
     "s": "По данным последней фоновой проверки.",
@@ -9436,12 +9616,24 @@
     "t": "Abort the operation?\n\nDISM or the system file check will be stopped. An operation interrupted midway may leave the feature in an intermediate state — Windows usually completes or rolls it back at the next restart."
   },
   {
+    "s": "Прервать установку? Прежняя версия уже удалена, программа останется неустановленной.",
+    "t": "Stop the installation? The previous version is already removed, so the app will be left uninstalled."
+  },
+  {
+    "s": "Прервёт идущую установку.",
+    "t": "Stops the installation in progress."
+  },
+  {
     "s": "Прервёт подсчёт. Уже посчитанные категории останутся в списке.",
     "t": "Stops the calculation. Categories already calculated stay in the list."
   },
   {
     "s": "Прервёт проверку папки.",
     "t": "Stops checking the folder."
+  },
+  {
+    "s": "Прервёт установку сразу: текущий установщик будет закрыт. Уже установленные приложения останутся.",
+    "t": "Stops the installation right away: the current installer will be closed. Apps already installed stay."
   },
   {
     "s": "Пресеты",
@@ -9896,6 +10088,10 @@
     "t": "Transparency"
   },
   {
+    "s": "Проигрыватель музыки и видео Windows 11. Удаляйте, если пользуетесь другим проигрывателем.",
+    "t": "Windows 11 music and video player. Remove it if you use another player."
+  },
+  {
     "s": "Произошла непредвиденная ошибка, приложение будет закрыто.\n\n{0}",
     "t": "An unexpected error occurred, the app will close.\n\n{0}"
   },
@@ -9962,6 +10158,10 @@
   {
     "s": "Профиль, пресеты, избранное и настройки сохраняются в один файл для переноса на другой компьютер. Данные не покидают устройство — файл переносится вручную.",
     "t": "Profile, presets, favorites and settings are saved to a single file for moving to another computer. The data never leaves the device — you move the file manually."
+  },
+  {
+    "s": "Профиль, пресеты, избранное, скрытые программы, пропущенные обновления, программы из winget и Chocolatey, добавленные вручную, и альтернативные источники сохраняются в один файл для переноса на другой компьютер. Данные не покидают устройство — файл переносится вручную.",
+    "t": "Profile, presets, favorites, hidden apps, skipped updates, manually added winget and Chocolatey apps, and alternative sources are saved to a single file for moving to another computer. The data never leaves the device — you move the file manually."
   },
   {
     "s": "Профиль:",
@@ -10142,6 +10342,10 @@
   {
     "s": "Расширенный",
     "t": "Extended"
+  },
+  {
+    "s": "Регион Windows вернулся не полностью, клиент повторит при следующем запуске",
+    "t": "The Windows region was not fully restored, the client will retry on next start"
   },
   {
     "s": "Регион Windows: ",
@@ -10384,6 +10588,10 @@
     "t": "Network settings reset failed (code {0}). Some commands may not have run.\n\nRun the app as administrator and try again. Details — in the logs."
   },
   {
+    "s": "Сброс сетевых настроек:\n\n• netsh winsock reset\n• netsh int ip reset\n• ipconfig /release\n• ipconfig /renew\n\nВручную заданные IP-адрес, шлюз и DNS будут потеряны, адаптеры вернутся к автоматическим настройкам. Прежние настройки сохранятся в файл, его путь будет в журнале.\n\nПотребуются права администратора и перезагрузка.\n\nПродолжить?",
+    "t": "Network settings reset:\n\n• netsh winsock reset\n• netsh int ip reset\n• ipconfig /release\n• ipconfig /renew\n\nManually set IP address, gateway and DNS will be lost, and adapters will return to automatic settings. The previous settings will be saved to a file; its path will be in the log.\n\nAdministrator rights and a restart are required.\n\nContinue?"
+  },
+  {
     "s": "Сброс сетевых настроек:\n\n• netsh winsock reset\n• netsh int ip reset\n• ipconfig /release\n• ipconfig /renew\n\nПотребуются права администратора и перезагрузка.\n\nПродолжить?",
     "t": "Network settings reset:\n\n• netsh winsock reset\n• netsh int ip reset\n• ipconfig /release\n• ipconfig /renew\n\nAdministrator rights and a restart are required.\n\nContinue?"
   },
@@ -10460,6 +10668,10 @@
     "t": "Venchik's own Start menu"
   },
   {
+    "s": "Свой Пуск: записи автозапуска нет — возвращаю",
+    "t": "Venchik's Start: autostart entry is missing — restoring it"
+  },
+  {
     "s": "Свой Пуск: обновляю копию программы после обновления Ven4Tools",
     "t": "Venchik's Start: updating the app copy after the Ven4Tools update"
   },
@@ -10474,6 +10686,10 @@
   {
     "s": "Сворачивать в трей при закрытии",
     "t": "Minimize to tray on close"
+  },
+  {
+    "s": "Связь не проверяется",
+    "t": "Connection not checked"
   },
   {
     "s": "Сейчас выполняется другая операция: {0}.\n\nДождитесь её завершения и повторите.",
@@ -10498,6 +10714,10 @@
   {
     "s": "Сейчас недоступно: ни один источник не отдаёт установщик.",
     "t": "Currently unavailable: no source provides the installer."
+  },
+  {
+    "s": "Сейчас от батареи действует другой режим: {0}.\n\nРежим «{1}» будет записан и для работы от сети, и для батареи. Продолжить?",
+    "t": "A different mode is currently used on battery: {0}.\n\nThe “{1}” mode will be written for both plugged-in and battery power. Continue?"
   },
   {
     "s": "Сейчас: включено — Windows Update не должен предлагать драйверы вместе с ежемесячными обновлениями.",
@@ -11072,12 +11292,20 @@
     "t": "Saves the source order and rechecks app availability using the new rules."
   },
   {
+    "s": "Сохранит порядок источников и заново проверит доступность приложений. Порядок действует при установке, на доступность он не влияет.",
+    "t": "Saves the source order and rechecks app availability. The order applies during installation and does not affect availability."
+  },
+  {
     "s": "Сохранит список выбранных приложений в JSON-файл без их установки.",
     "t": "Saves the list of selected apps to a JSON file without installing them."
   },
   {
     "s": "Сохранит список установленных приложений в файл winget или JSON.",
     "t": "Saves the list of installed apps to a winget or JSON file."
+  },
+  {
+    "s": "Сохранит твики, отмеченные сейчас в «Очистке», и пресеты. Уже применённые, но не отмеченные твики в снапшот не попадут.",
+    "t": "Saves the tweaks currently selected in Cleanup, and presets. Tweaks that are applied but not selected are not included in the snapshot."
   },
   {
     "s": "Сохранит текущие твики очистки и пресеты, чтобы их можно было восстановить позже.",
@@ -11278,6 +11506,10 @@
   {
     "s": "Текущие локальные настройки (профиль, пресеты, избранное, параметры приложения) будут перезаписаны данными из архива.\n\nПродолжить?",
     "t": "Current local settings (profile, presets, favorites, app settings) will be overwritten with data from the archive.\n\nContinue?"
+  },
+  {
+    "s": "Текущие локальные настройки (профиль, пресеты, избранное, скрытые программы, пропущенные обновления, параметры приложения) будут перезаписаны данными из архива.\n\nПродолжить?",
+    "t": "Current local settings (profile, presets, favorites, hidden apps, skipped updates, app settings) will be overwritten with data from the archive.\n\nContinue?"
   },
   {
     "s": "Текущий режим:",
@@ -11908,6 +12140,10 @@
     "t": "Installation not completed"
   },
   {
+    "s": "Установка не удалась",
+    "t": "Installation failed"
+  },
+  {
     "s": "Установка не удалась (winget, код {0}).",
     "t": "Installation failed (winget, code {0})."
   },
@@ -12068,6 +12304,10 @@
     "t": "Venchik's ears above Start"
   },
   {
+    "s": "Ушки Венчика: программы или записи автозапуска нет — возвращаю",
+    "t": "Venchik's ears: the app or autostart entry is missing — restoring it"
+  },
+  {
     "s": "Файл дампа:",
     "t": "Dump file:"
   },
@@ -12158,6 +12398,10 @@
   {
     "s": "Файл состояния темы панели сейчас не читается — повторите позже.",
     "t": "The taskbar theme state file cannot be read right now — try again later."
+  },
+  {
+    "s": "Файл ставится, только если его SHA256 совпадёт с указанным в каталоге. Пример: https://example.com/setup.exe",
+    "t": "The file is installed only if its SHA256 matches the one in the catalog. Example: https://example.com/setup.exe"
   },
   {
     "s": "Файл частичной загрузки изменился — докачка невозможна.",
@@ -12584,6 +12828,10 @@
     "t": "Japanese (ja-jp)"
   },
   {
+    "s": "в каталоге {0}",
+    "t": "{0} in the catalog"
+  },
+  {
     "s": "в каталоге нет пакета",
     "t": "no package in the catalog"
   },
@@ -12674,6 +12922,10 @@
   {
     "s": "вручную (адрес задан в лаунчере{0}",
     "t": "manual (address set in the launcher{0}"
+  },
+  {
+    "s": "все источники",
+    "t": "all sources"
   },
   {
     "s": "все источники исчерпаны",
@@ -12816,6 +13068,18 @@
     "t": "launched via {0} — see the command for what exactly runs"
   },
   {
+    "s": "идентификатор занят программой каталога",
+    "t": "the ID is used by a catalog app"
+  },
+  {
+    "s": "идёт другая установка или на вопрос ответили отказом",
+    "t": "another installation is in progress or the question was answered with a refusal"
+  },
+  {
+    "s": "импорт списка",
+    "t": "list import"
+  },
+  {
     "s": "имя не разрешилось ни в один адрес",
     "t": "the name did not resolve to any address"
   },
@@ -12882,6 +13146,10 @@
   {
     "s": "лишний файл: {0}",
     "t": "extra file: {0}"
+  },
+  {
+    "s": "локальный установщик, файл остался на другом компьютере",
+    "t": "local installer, the file is on the other computer"
   },
   {
     "s": "локальный файл",
@@ -12956,6 +13224,10 @@
     "t": "not detected"
   },
   {
+    "s": "не очищено",
+    "t": "not cleaned"
+  },
+  {
     "s": "не пробовался",
     "t": "not tried"
   },
@@ -13010,6 +13282,18 @@
   {
     "s": "не читается",
     "t": "unreadable"
+  },
+  {
+    "s": "недопустимый Winget ID",
+    "t": "invalid Winget ID"
+  },
+  {
+    "s": "недопустимый идентификатор пакета",
+    "t": "invalid package ID"
+  },
+  {
+    "s": "недопустимый пакет Chocolatey",
+    "t": "invalid Chocolatey package"
   },
   {
     "s": "недопустимый путь в манифесте новой версии: {0}",
@@ -13170,6 +13454,10 @@
   {
     "s": "обновления",
     "t": "updates"
+  },
+  {
+    "s": "обновлено",
+    "t": "updated"
   },
   {
     "s": "обновлено {0}, не удалось {1}",
@@ -13544,12 +13832,20 @@
     "t": "installation interrupted by an error: {0}"
   },
   {
+    "s": "установлена {0}",
+    "t": "{0} installed"
+  },
+  {
     "s": "установлена {0} — обновите клиент, после этого проверка заработает",
     "t": "{0} is installed — update the client, then the check will work"
   },
   {
     "s": "установлена {0} — она новее опубликованной, эталона для неё на сервере нет",
     "t": "{0} is installed — it is newer than the published one, the server has no reference for it"
+  },
+  {
+    "s": "установлена {0}, в каталоге {1}",
+    "t": "{0} installed, {1} in the catalog"
   },
   {
     "s": "установлено",
@@ -13784,6 +14080,10 @@
     "t": "… and {0} more"
   },
   {
+    "s": "… и ещё: {0}",
+    "t": "… and {0} more"
+  },
+  {
     "s": "…и ещё {0}",
     "t": "…and {0} more"
   },
@@ -13896,6 +14196,10 @@
     "t": "↩ Personalization: reverting all changes"
   },
   {
+    "s": "↩ Персонализация: перезапуск проводника — вернуть панель задач на место",
+    "t": "↩ Personalization: restarting File Explorer to put the taskbar back in place"
+  },
+  {
     "s": "↩️ Перенос клиента был прерван — клиент остаётся в прежней папке, недоделанная копия убрана",
     "t": "↩️ The client move was interrupted — the client stays in its previous folder, the incomplete copy was removed"
   },
@@ -13924,6 +14228,10 @@
     "t": "⏭ {0}: version {1} selected, this source installs only the latest — skipped"
   },
   {
+    "s": "⏭ Исключено из автообновления: {0}",
+    "t": "⏭ Excluded from auto-update: {0}"
+  },
+  {
     "s": "⏱️ Choco: установка «{0}» превысила таймаут {1} мин — прервана",
     "t": "⏱️ Choco: installation of “{0}” exceeded the {1} min timeout — aborted"
   },
@@ -13934,6 +14242,10 @@
   {
     "s": "⏱️ Winget [{0}]: установка без прав администратора не завершилась за {1} мин — процесс прерван",
     "t": "⏱️ Winget [{0}]: the installation without administrator rights did not finish in {1} min, the process was stopped"
+  },
+  {
+    "s": "⏱️ winget: {0}, процесс прерван",
+    "t": "⏱️ winget: {0}, process stopped"
   },
   {
     "s": "⏱️ Запущен тест скорости диска: {0}, том {1}, профиль {2}",
@@ -14356,12 +14668,20 @@
     "t": "⚠ {0}: app ID truncated by winget — update unavailable"
   },
   {
+    "s": "⚠ {0}: версии {1} в winget больше нет, выбрана последняя",
+    "t": "⚠ {0}: version {1} is no longer in winget, the latest is selected"
+  },
+  {
     "s": "⚠ {0}: деинсталлятор не найден",
     "t": "⚠ {0}: uninstaller not found"
   },
   {
     "s": "⚠ {0}: не удалено — {1}",
     "t": "⚠ {0}: not uninstalled — {1}"
+  },
+  {
+    "s": "⚠ Восстановлено не всё {0}: твиков {1}/{2}",
+    "t": "⚠ Not everything restored {0}: tweaks {1}/{2}"
   },
   {
     "s": "⚠ Деинсталлятор не найден",
@@ -14372,6 +14692,10 @@
     "t": "⚠ Import finished with errors: {0}"
   },
   {
+    "s": "⚠ Импорт настроек, не перенесено: {0}",
+    "t": "⚠ Settings import, not imported: {0}"
+  },
+  {
     "s": "⚠ Импорт не выполнен: winget не отработал (причина — в логе выше)",
     "t": "⚠ Import not done: winget did not run (reason — see the log above)"
   },
@@ -14380,12 +14704,20 @@
     "t": "⚠ Cache not fully cleared: some files are in use or the folder does not belong to Ven4Tools"
   },
   {
+    "s": "⚠ Не разобрано строк winget: {0} — обновите эти программы отдельно",
+    "t": "⚠ winget lines not parsed: {0} — update these apps separately"
+  },
+  {
     "s": "⚠ Не удалено",
     "t": "⚠ Not uninstalled"
   },
   {
     "s": "⚠ Не удалось выполнить поиск по источникам",
     "t": "⚠ Could not search the sources"
+  },
+  {
+    "s": "⚠ Не удалось проверить обновления: winget не найден или не ответил",
+    "t": "⚠ Could not check for updates: winget was not found or did not respond"
   },
   {
     "s": "⚠ Не удалось проверить обновления: winget не найден или не ответил вовремя",
@@ -14408,6 +14740,14 @@
     "t": "⚠ No administrator rights — winget may not work"
   },
   {
+    "s": "⚠ Обновление завершено: {0}, не удалось: {1}",
+    "t": "⚠ Update complete: {0}, failed: {1}"
+  },
+  {
+    "s": "⚠ Обновление не начато: winget не ответил, список обновлений не получен",
+    "t": "⚠ Update not started: winget did not respond, could not get the list of updates"
+  },
+  {
     "s": "⚠ Похоже, установлено — не удалось подтвердить",
     "t": "⚠ Seems installed — could not verify"
   },
@@ -14426,6 +14766,18 @@
   {
     "s": "⚠ Сеть недоступна — каталог из кэша",
     "t": "⚠ Network unavailable — catalog loaded from cache"
+  },
+  {
+    "s": "⚠ Скачано: {0}/{1}, ошибок: {2}",
+    "t": "⚠ Downloaded: {0}/{1}, errors: {2}"
+  },
+  {
+    "s": "⚠ Установка завершена. Успешно: {0}, ошибок: {1} — причины в блоке «Не установлено»",
+    "t": "⚠ Installation complete. Succeeded: {0}, errors: {1} — see “Not installed” for the reasons"
+  },
+  {
+    "s": "⚠ Установка не началась: {0}",
+    "t": "⚠ Installation did not start: {0}"
   },
   {
     "s": "⚠ Установлено, требуется перезагрузка (не удалось подтвердить финальное состояние до перезагрузки)",
@@ -14476,6 +14828,10 @@
     "t": "⚠️ Winget not found after installation. A restart may be required."
   },
   {
+    "s": "⚠️ {0} в системе не найден — установка не подтверждена, установщик сохранён",
+    "t": "⚠️ {0} was not found in the system — installation not confirmed, installer kept"
+  },
+  {
     "s": "⚠️ {0} удалён, {1} не установлен — установка не завершилась. Установщик сохранён, доступна кнопка «Установить».",
     "t": "⚠️ {0} uninstalled, {1} not installed — the installation did not finish. The installer is kept; the “Install” button is available."
   },
@@ -14502,6 +14858,14 @@
   {
     "s": "⚠️ {0}: файл отката не читается — «{1}» не применён, чтобы не потерять прежнее состояние.",
     "t": "⚠️ {0}: revert file cannot be read — “{1}” was not applied to avoid losing the previous state."
+  },
+  {
+    "s": "⚠️ Автозапуск выключен в «Автозагрузке». «Включить» вернёт его.",
+    "t": "⚠️ Autostart is turned off in Startup. “Enable” will restore it."
+  },
+  {
+    "s": "⚠️ Автозапуск ушек выключен в «Автозагрузке». «Применить» включит его снова.",
+    "t": "⚠️ The ears' autostart is turned off in Startup. “Apply” will turn it back on."
   },
   {
     "s": "⚠️ Автообновление: версия {0} не найдена в свежем списке — пропуск",
@@ -14548,6 +14912,10 @@
     "t": "⚠️ Repair canceled: the folder now has version {0}, but the report was made for {1} — run the check again"
   },
   {
+    "s": "⚠️ Восстановление региона ({0}): {1}",
+    "t": "⚠️ Restoring the region ({0}): {1}"
+  },
+  {
     "s": "⚠️ Восстановление региона Office (CountryCode): {0}",
     "t": "⚠️ Restoring the Office region (CountryCode): {0}"
   },
@@ -14586,6 +14954,14 @@
   {
     "s": "⚠️ Клиент не принял запрос на штатное закрытие",
     "t": "⚠️ The client did not accept the graceful shutdown request"
+  },
+  {
+    "s": "⚠️ Маркер региона не удалён: {0}",
+    "t": "⚠️ Region marker not deleted: {0}"
+  },
+  {
+    "s": "⚠️ Маркер региона повреждён, вернуть регион по нему нельзя — проверьте регион в параметрах Windows",
+    "t": "⚠️ The region marker is corrupted and cannot be used to restore the region — check the region in Windows Settings"
   },
   {
     "s": "⚠️ Набор собран не полностью — см. ниже.\n",
@@ -14688,6 +15064,10 @@
     "t": "⚠️ Personalization revert: “{0}” — {1}"
   },
   {
+    "s": "⚠️ Откат персонализации: проводник не перезапущен — {0}",
+    "t": "⚠️ Personalization revert: File Explorer not restarted — {0}"
+  },
+  {
     "s": "⚠️ Очистка: {0}",
     "t": "⚠️ Cleanup: {0}"
   },
@@ -14780,6 +15160,10 @@
     "t": "⚠️ Previous source {0}, switching: {1}..."
   },
   {
+    "s": "⚠️ Применено {0} из {1} — подробности в журнале",
+    "t": "⚠️ Applied {0} of {1} — see the log for details"
+  },
+  {
     "s": "⚠️ Пробный период",
     "t": "⚠️ Trial period"
   },
@@ -14802,6 +15186,10 @@
   {
     "s": "⚠️ Процесс установки не обнаружен — возможно Office уже установлен или завершился мгновенно",
     "t": "⚠️ Installer process not detected — Office may already be installed, or the installer exited instantly"
+  },
+  {
+    "s": "⚠️ Регион после прошлой установки Office ещё не возвращён — новая подмена не начата",
+    "t": "⚠️ The region has not been restored after the previous Office installation — a new substitution was not started"
   },
   {
     "s": "⚠️ Регион после установки Office вернулся не полностью — повторю при следующем запуске",
@@ -14884,6 +15272,10 @@
     "t": "⚠️ Restore point not created (you can continue)"
   },
   {
+    "s": "⚠️ Точка восстановления не создана (обновление продолжается)",
+    "t": "⚠️ Restore point not created (update continues)"
+  },
+  {
     "s": "⚠️ Точка восстановления не создана (установка продолжается)",
     "t": "⚠️ Restore point not created (installation continues)"
   },
@@ -14894,6 +15286,10 @@
   {
     "s": "⚠️ Установка более старой версии подтверждена пользователем",
     "t": "⚠️ Installation of an older version confirmed by the user"
+  },
+  {
+    "s": "⚠️ Установка не подтверждена",
+    "t": "⚠️ Installation not confirmed"
   },
   {
     "s": "⚠️ Установленная версия клиента {0} отозвана — обновите клиент",
@@ -14918,6 +15314,10 @@
   {
     "s": "⚠️ Ушки Венчика не запустились — {0}",
     "t": "⚠️ Venchik's ears did not start — {0}"
+  },
+  {
+    "s": "⚠️ Ушки Венчика: не восстановлены — {0}",
+    "t": "⚠️ Venchik's ears: not restored — {0}"
   },
   {
     "s": "⚠️ Ушки Венчика: не выключились при откате — {0}",
@@ -14962,6 +15362,10 @@
   {
     "s": "⚡ К загрузке {0} вместо полного архива",
     "t": "⚡ {0} to download instead of the full archive"
+  },
+  {
+    "s": "⚡ Прежние режимы Turbo Boost: от сети — {0}, от батареи — {1}",
+    "t": "⚡ Previous Turbo Boost modes: plugged in — {0}, on battery — {1}"
   },
   {
     "s": "⚡ Применить режим",
@@ -15108,6 +15512,14 @@
     "t": "✅ {0} — {1}: installed (verified on the system){2}"
   },
   {
+    "s": "✅ {0}: повтор удался",
+    "t": "✅ {0}: retry succeeded"
+  },
+  {
+    "s": "✅ {0}: повтор удался. Не установлено: {1}",
+    "t": "✅ {0}: retry succeeded. Not installed: {1}"
+  },
+  {
     "s": "✅ Активирован",
     "t": "✅ Activated"
   },
@@ -15228,6 +15640,10 @@
     "t": "✅ Windows Update cache cleared, services restarted."
   },
   {
+    "s": "✅ Кэш Windows Update очищен. Службы, которые работали, запущены снова.",
+    "t": "✅ Windows Update cache cleared. The services that were running have been started again."
+  },
+  {
     "s": "✅ Кэш очищен",
     "t": "✅ Cache cleared"
   },
@@ -15254,6 +15670,10 @@
   {
     "s": "✅ Обновление завершено. Для применения некоторых обновлений требуется перезагрузка.",
     "t": "✅ Update complete. Some updates need a restart to take effect."
+  },
+  {
+    "s": "✅ Обновление завершено: {0}",
+    "t": "✅ Update complete: {0}"
   },
   {
     "s": "✅ Обновлений winget не найдено",
@@ -15378,6 +15798,10 @@
   {
     "s": "✅ Успешные",
     "t": "✅ Successful"
+  },
+  {
+    "s": "✅ Установка завершена",
+    "t": "✅ Installation complete"
   },
   {
     "s": "✅ Установка завершена — регион восстановлен",
@@ -15700,6 +16124,10 @@
     "t": "❌ Failed"
   },
   {
+    "s": "❌ Ничего не установлено. Ошибок: {0} — причины в блоке «Не установлено»",
+    "t": "❌ Nothing installed. Errors: {0} — see “Not installed” for the reasons"
+  },
+  {
     "s": "❌ Обновление не выполнено — подробности выше в журнале",
     "t": "❌ Update not completed — see the log above for details"
   },
@@ -16012,8 +16440,16 @@
     "t": "⬆ Update Ven4Tools"
   },
   {
+    "s": "⬆ Обновление",
+    "t": "⬆ Update"
+  },
+  {
     "s": "⬆ Обновление {0}...",
     "t": "⬆ Updating {0}..."
+  },
+  {
+    "s": "⬆ Обновление всех программ: проверка...",
+    "t": "⬆ Updating all apps: checking..."
   },
   {
     "s": "⬆ Обновление клиента до {0}...",
@@ -16380,6 +16816,10 @@
     "t": "\uD83D\uDCC1 The client now runs from: {0}"
   },
   {
+    "s": "\uD83D\uDCC1 Локальный установщик",
+    "t": "\uD83D\uDCC1 Local installer"
+  },
+  {
     "s": "\uD83D\uDCC1 Открыта папка логов: {0}",
     "t": "\uD83D\uDCC1 Log folder opened: {0}"
   },
@@ -16684,8 +17124,24 @@
     "t": "\uD83D\uDCE5 Import settings"
   },
   {
+    "s": "\uD83D\uDCE5 Импорт списка",
+    "t": "\uD83D\uDCE5 List import"
+  },
+  {
+    "s": "\uD83D\uDCE5 Импорт: новых программ {0}",
+    "t": "\uD83D\uDCE5 Import: new apps {0}"
+  },
+  {
+    "s": "\uD83D\uDCE5 Импорт: новых программ {0}, не встало {1}",
+    "t": "\uD83D\uDCE5 Import: new apps {0}, failed {1}"
+  },
+  {
     "s": "\uD83D\uDCE5 Импорт: отмечено {0}, не найдено в каталоге: {1}",
     "t": "\uD83D\uDCE5 Import: selected {0}, not found in the catalog: {1}"
+  },
+  {
+    "s": "\uD83D\uDCE5 Импорт: отмечено {0}, не найдено в каталоге: {1}, недоступно для выбора: {2}",
+    "t": "\uD83D\uDCE5 Import: selected {0}, not found in the catalog: {1}, cannot be selected: {2}"
   },
   {
     "s": "\uD83D\uDCE5 Источник загрузки: {0}",
@@ -16844,6 +17300,10 @@
     "t": "\uD83D\uDCF8 Old snapshot deleted (limit {0}): {1}"
   },
   {
+    "s": "\uD83D\uDD00 Все источники",
+    "t": "\uD83D\uDD00 All sources"
+  },
+  {
     "s": "\uD83D\uDD00 Глобальный",
     "t": "\uD83D\uDD00 Global"
   },
@@ -16872,12 +17332,24 @@
     "t": "\uD83D\uDD01 Winget ({0}, {1}): there is no installer for all users, retrying without a scope"
   },
   {
+    "s": "\uD83D\uDD01 {0}: установщик не работает от имени администратора, повтор без повышения прав",
+    "t": "\uD83D\uDD01 {0}: the installer does not run as administrator, retrying without elevation"
+  },
+  {
     "s": "\uD83D\uDD01 История перезагрузок и сбоев (7 дней)",
     "t": "\uD83D\uDD01 Restart and crash history (7 days)"
   },
   {
+    "s": "\uD83D\uDD01 Повтор в конце импорта: ставим по одной то, что не встало",
+    "t": "\uD83D\uDD01 Retrying at the end of the import: installing one by one what failed"
+  },
+  {
     "s": "\uD83D\uDD01 Повтор в конце набора: {0} — не встали, пока Windows Installer был занят ({1})",
     "t": "\uD83D\uDD01 Retrying at the end of the set: {0} — failed while Windows Installer was busy ({1})"
+  },
+  {
+    "s": "\uD83D\uDD01 Повтор в конце обновления: {0} (Windows Installer был занят)",
+    "t": "\uD83D\uDD01 Retrying at the end of the update: {0} (Windows Installer was busy)"
   },
   {
     "s": "\uD83D\uDD01 Повтор установки: {0}",

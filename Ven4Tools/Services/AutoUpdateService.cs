@@ -96,27 +96,13 @@ namespace Ven4Tools.Services
         }
 
         /// <summary>
-        /// «Пропустить это обновление» 🔕 из каталога: версия, которую просили не ставить.
-        /// Раньше отметка меняла только цвет карточки, а автообновление ставило ровно её.
-        /// </summary>
-        private static Func<WingetOutputParser.UpgradeEntry, bool> IgnoredVersionFilter()
-        {
-            var ignored = new IgnoredUpdatesService();
-            var appIds = (CatalogLoaderService.State.Catalog?.Apps ?? new List<Models.App>())
-                .Where(a => !string.IsNullOrEmpty(a.WingetId))
-                .GroupBy(a => a.WingetId!, StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(g => g.Key, g => g.First().Id, StringComparer.OrdinalIgnoreCase);
-            return entry =>
-                appIds.TryGetValue(entry.Id, out string? appId) &&
-                ignored.GetIgnoredVersion(appId) is { } version && version == entry.Available;
-        }
-
-        /// <summary>
         /// Проверяет обновления и ставит их по одному — так сбой одной программы не
         /// останавливает остальные, а в журнале видно, что именно не обновилось.
         /// </summary>
+        /// <param name="beforeFirst">Выполняется один раз, если есть что обновлять (точка восстановления).</param>
         public static async Task<Result> RunAsync(
-            IReadOnlyCollection<string> excludedIds, Action<string> log, CancellationToken ct)
+            IReadOnlyCollection<string> excludedIds, Action<string> log, CancellationToken ct,
+            Func<Task>? beforeFirst = null)
         {
             var result = new Result();
 
@@ -129,57 +115,92 @@ namespace Ven4Tools.Services
             ct.ThrowIfCancellationRequested();
 
             var entries = ParseUpgrades(output);
-            if (code == -1 && entries.Count == 0)
+            if (AvailableUpdates.IsCheckFailed(code, entries.Count))
             {
+                AppLogger.Write($"[AutoUpdate] winget upgrade: код {code}, таблицы нет");
                 result.WingetUnavailable = true;
                 return result;
             }
 
-            var (targets, excluded) = SelectTargets(entries, excludedIds, IgnoredVersionFilter());
+            var ignored = AvailableUpdates.IgnoredFilter();
+            var (targets, excluded) = SelectTargets(entries, excludedIds, e => ignored(e.Id, e.Available));
             result.Excluded.AddRange(excluded);
             if (targets.Count == 0) return result;
 
             log($"⬆ Автообновление: к обновлению {targets.Count}" +
                 (excluded.Count > 0 ? $", пропущено по исключениям {excluded.Count}" : ""));
 
+            if (beforeFirst != null) await beforeFirst();
+
+            // Упавшие из-за занятого Windows Installer повторяются один раз в конце, как в наборе.
+            var busy = new List<WingetOutputParser.UpgradeEntry>();
             foreach (var entry in targets)
             {
-                if (ct.IsCancellationRequested) { result.Cancelled = true; break; }
-
-                // Общий семафор с каталогом и «Установленными»: два установщика разом
-                // дают ошибку 1618 у обоих.
-                await InstallationService.InstallSemaphore.WaitAsync(ct);
-                try
+                if (ct.IsCancellationRequested) { result.Cancelled = true; return result; }
+                if (!await UpdateOneAsync(entry, result, log, deferBusy: true, ct)) busy.Add(entry);
+            }
+            if (busy.Count > 0)
+            {
+                log($"🔁 Повтор в конце обновления: {busy.Count} (Windows Installer был занят)");
+                for (int i = 0; i < busy.Count; i++)
                 {
-                    log($"⬆ {entry.Name}: {entry.Version} → {entry.Available}");
-                    int exit = await WingetRunner.RunStreamingAsync(
-                        $"upgrade --id \"{entry.Id}\" --exact --silent {WingetArgs.ModifyLine}",
-                        line => AppLogger.Write($"  {line}"), TimeSpan.FromMinutes(15));
-
-                    if (exit == 0 || WingetErrorMapper.IsSuccessWithReboot(exit))
+                    if (ct.IsCancellationRequested)
                     {
-                        result.Updated.Add(entry.Id);
-                        log($"✅ {entry.Name} обновлён");
+                        // Неудача первой попытки известна, в итог она попадает и без повтора.
+                        foreach (var rest in busy.Skip(i))
+                            result.Failed.Add((rest.Id, MsiExitCodes.Known[1618]));
+                        result.Cancelled = true;
+                        break;
                     }
-                    else
-                    {
-                        string reason = exit == -1 ? "winget не ответил вовремя" : WingetErrorMapper.MapExitCode(exit);
-                        result.Failed.Add((entry.Id, reason));
-                        log($"⚠ {entry.Name}: {reason}");
-                    }
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    result.Failed.Add((entry.Id, ex.Message));
-                    log($"❌ {entry.Name}: {ex.Message}");
-                }
-                finally
-                {
-                    InstallationService.InstallSemaphore.Release();
+                    await UpdateOneAsync(busy[i], result, log, deferBusy: false, ct);
                 }
             }
 
             return result;
+        }
+
+        /// <returns>false: помешал занятый Windows Installer, программу нужно повторить.</returns>
+        private static async Task<bool> UpdateOneAsync(
+            WingetOutputParser.UpgradeEntry entry, Result result, Action<string> log, bool deferBusy, CancellationToken ct)
+        {
+            // Общий семафор с каталогом и «Установленными»: два установщика разом
+            // дают ошибку 1618 у обоих.
+            await InstallationService.InstallSemaphore.WaitAsync(ct);
+            try
+            {
+                log($"⬆ {entry.Name}: {entry.Version} → {entry.Available}");
+                var outcome = await WingetGuardedRun.RunPackageAsync(
+                    "upgrade", entry.Id, entry.Name, Array.Empty<string>(), AppLogger.Write, ct);
+
+                if (outcome.MsiBusy && deferBusy)
+                {
+                    log($"⏳ {entry.Name}: {outcome.Reason}");
+                    return false;
+                }
+                if (outcome.Ok)
+                {
+                    result.Updated.Add(entry.Id);
+                    InstalledAppsChanges.Bump();
+                    AvailableUpdates.Forget(entry.Id);
+                    log($"✅ {entry.Name} обновлён");
+                }
+                else
+                {
+                    result.Failed.Add((entry.Id, outcome.Reason));
+                    log($"⚠ {entry.Name}: {outcome.Reason}");
+                }
+                await WingetHistory.RecordAsync(entry.Id, entry.Name, Models.HistoryEntry.UpgradeSource, outcome.Ok, outcome.Reason);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                result.Failed.Add((entry.Id, ex.Message));
+                log($"❌ {entry.Name}: {ex.Message}");
+            }
+            finally
+            {
+                InstallationService.InstallSemaphore.Release();
+            }
+            return true;
         }
     }
 }

@@ -22,14 +22,17 @@ namespace Ven4Tools.Views
         private readonly Panel _cards;
         private readonly FrameworkElement _resourceHost;
         private readonly Func<string> _installDriveProvider;
+        private readonly Action? _installed;
 
         /// <param name="panel">Контейнер всей полосы — скрывается, когда пинов нет.</param>
         /// <param name="cards">Панель, в которую складываются карточки пинов.</param>
         /// <param name="resourceHost">Элемент, через который берутся кисти темы (обычно окно).</param>
         /// <param name="installDriveProvider">Диск установки, выбранный в каталоге.</param>
+        /// <param name="installed">Установка из пина удалась: полоса видна и поверх открытого каталога.</param>
         public PinsStripController(UIElement panel, Panel cards, FrameworkElement resourceHost,
-                                   Func<string> installDriveProvider)
+                                   Func<string> installDriveProvider, Action? installed = null)
         {
+            _installed = installed;
             _panel = panel;
             _cards = cards;
             _resourceHost = resourceHost;
@@ -68,7 +71,7 @@ namespace Ven4Tools.Views
                 });
                 var installBtn = new Button
                 {
-                    Content = "▶", Width = 22, Height = 22, FontSize = 9,
+                    Content = "⬇", Width = 22, Height = 22, FontSize = 9,
                     Tag = id, Padding = new Thickness(0),
                     ToolTip = $"Установит закреплённое приложение «{name}»."
                 };
@@ -138,6 +141,8 @@ namespace Ven4Tools.Views
                 string installDrive = _installDriveProvider();
                 var r = await installer.InstallAppAsync(appInfo, new[] { "winget", "msstore" }, cts.Token, prog, installDrive, null, UiGuards.ConfirmPackageManagerInstallAsync);
                 AppLogger.Write(r.Success ? $"✅ {appInfo.DisplayName}: {r.Message}" : $"❌ {appInfo.DisplayName}: {r.Message}");
+                InstallNotice.Show(appInfo.DisplayName, r.Success, r.Message);
+                if (r.Success) _installed?.Invoke();
             }
             catch (OperationCanceledException)
             {

@@ -193,6 +193,13 @@ namespace Ven4Tools.Services
             _ => "Неизвестная категория"
         };
 
+        private static int _readFailures;
+
+        /// <summary>Сколько раз источник не прочитался: пустой ответ тогда не значит «всё в порядке».</summary>
+        internal static int ReadFailures => System.Threading.Volatile.Read(ref _readFailures);
+
+        internal static void NoteReadFailure() => System.Threading.Interlocked.Increment(ref _readFailures);
+
         public static Task<List<DiskHealthInfo>> GetDiskHealthAsync() =>
             Task.Run(() =>
             {
@@ -225,6 +232,7 @@ namespace Ven4Tools.Services
                 catch (Exception ex)
                 {
                     AppLogger.Write(ex, "SystemHealthService.GetDiskHealthAsync");
+                    NoteReadFailure();
                 }
                 return list;
             });
@@ -434,6 +442,8 @@ namespace Ven4Tools.Services
             catch (Exception ex)
             {
                 AppLogger.Write(ex, $"SystemHealthService.QueryEvents({logName}, {providerName}, {eventId})");
+                // Остальные журналы — подробности к находкам, без них проверка всё равно полная.
+                if (logName == "System") NoteReadFailure();
             }
             return results;
         }

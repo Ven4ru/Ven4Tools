@@ -400,13 +400,16 @@ namespace Ven4Tools.Services
 
             // Попытка 2: найти строку UninstallString в реестре по DisplayName.
             var found = await Task.Run(() => FindUninstallString(displayName));
-            // Ни winget, ни реестр о приложении не знают — удалять действительно нечего.
             // Запись была до удаления и пропала — программа удалена, даже если winget
             // пришлось оборвать: деинсталлятор ждал в последнем окне (AnyDesk).
             if (found == null)
-                return wingetFoundNothing || wasInRegistry
+                return wasInRegistry
                     ? UninstallResult.Success
-                    : UninstallResult.Fail(wingetFailure ?? "Деинсталлятор не найден ни в winget, ни в реестре.");
+                    // Имя не сопоставлено ни с одной записью Windows: «не найдено» у winget тут не
+                    // доказывает, что программы нет, и «Удалено» показывать нельзя.
+                    : UninstallResult.Fail(wingetFoundNothing
+                        ? "winget не нашёл программу, и в списке программ Windows нет записи с таким именем. Обновите список: возможно, она уже удалена. Если нет, удалите её через «Параметры» Windows."
+                        : wingetFailure ?? "Деинсталлятор не найден ни в winget, ни в реестре.");
 
             // Запись из HKCU не запускаем — см. развёрнутое обоснование в комментарии
             // к RunUninstallStringAsync. Возвращаем false, вызывающий код покажет

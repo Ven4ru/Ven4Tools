@@ -86,6 +86,9 @@ namespace Ven4Tools.Services
 
         public bool HasUndo => Current.Enabled;
 
+        /// <summary>Автозапуск выключен в «Автозагрузке» или Диспетчере задач — после входа меню не поднимется.</summary>
+        public bool AutostartOff => StartupItemsService.IsRunDisabled(_reg, RunName);
+
         /// <summary>Строка автозапуска: путь в кавычках и, по выбору, открытие клавишей Win.</summary>
         public static string Command(string exe, bool winKey) => winKey ? $"\"{exe}\" {WinKeyArg}" : $"\"{exe}\"";
 
@@ -110,6 +113,7 @@ namespace Ven4Tools.Services
                     st.RunOld = old?.Data as string;
                 }
                 _reg.Write(RunKey, RunName, RegistryValueKind.String, Command(_installPath, winKey));
+                StartupItemsService.ClearDisabledMark(_reg, RunName);
                 st.Enabled = true;
                 st.WinKey = winKey;
                 Save(st);
@@ -144,14 +148,24 @@ namespace Ven4Tools.Services
 
         /// <summary>
         /// После обновления клиента в его папке лежит новая версия «Своего Пуска», а работает прежняя
-        /// копия из профиля. Включён и файлы различаются — переложить и перезапустить. Зовётся при старте клиента.
+        /// копия из профиля. Включён и файлы различаются — переложить и перезапустить. Запись автозапуска
+        /// пропала (лаунчер удалили, оставив клиент и данные) — вернуть. Зовётся при старте клиента.
         /// </summary>
         public void RefreshCopyIfStale()
         {
             try
             {
                 var st = Current;
-                if (!st.Enabled || BrokenBackup != null || !File.Exists(_sourcePath) || SameContent(_sourcePath, _installPath)) return;
+                if (!st.Enabled || BrokenBackup != null || !File.Exists(_sourcePath)) return;
+                lock (_lock)
+                {
+                    if (Load(out _) is { Enabled: true } now && _reg.Read(RunKey, RunName) == null)
+                    {
+                        AppLogger.Write("Свой Пуск: записи автозапуска нет — возвращаю");
+                        _reg.Write(RunKey, RunName, RegistryValueKind.String, Command(_installPath, now.WinKey));
+                    }
+                }
+                if (SameContent(_sourcePath, _installPath)) return;
                 AppLogger.Write("Свой Пуск: обновляю копию программы после обновления Ven4Tools");
                 _host.Stop();
                 _host.Install(_sourcePath, _installPath);

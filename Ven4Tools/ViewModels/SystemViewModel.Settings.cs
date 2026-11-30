@@ -373,12 +373,25 @@ namespace Ven4Tools.ViewModels
                 if (dlg.ShowDialog() != true) return;
 
                 var confirm = MessageBox.Show(
-                    "Текущие локальные настройки (профиль, пресеты, избранное, параметры приложения) будут перезаписаны данными из архива.\n\nПродолжить?",
+                    "Текущие локальные настройки (профиль, пресеты, избранное, скрытые программы, пропущенные обновления, параметры приложения) будут перезаписаны данными из архива.\n\nПродолжить?",
                     "Импорт настроек", MessageBoxButton.YesNo, MessageBoxImage.Warning);
                 if (confirm != MessageBoxResult.Yes) return;
 
-                var result = ProfileExportService.Import(dlg.FileName);
-                TransferStatusText = result.Message;
+                // Откуда ставить программы, решает человек: показываем все источники из архива,
+                // переносится ровно показанное.
+                var sources = ProfileExportService.ReadSources(dlg.FileName);
+                foreach (string reason in sources.Rejected)
+                    AppLogger.Write($"⚠ Импорт настроек, не перенесено: {reason}");
+                bool withSources = sources.Any && MessageBox.Show(
+                    "В архиве есть источники установки:\n\n" + string.Join("\n", sources.Describe()) +
+                    "\n\nПеренесите их, только если файл ваш. Перенести?",
+                    "Импорт настроек", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
+
+                var result = ProfileExportService.Import(dlg.FileName, withSources ? sources : null);
+                // Части переводятся по одной: склеенную строку перевод не узнаёт.
+                TransferStatusText = Tr(result.Message);
+                if (sources.Rejected.Count > 0)
+                    TransferStatusText += Environment.NewLine + Tr($"Не перенесено источников: {sources.Rejected.Count}, причины в журнале");
                 AppLogger.Write(result.Success ? $"📥 {result.Message}" : $"❌ {result.Message}");
 
                 if (!result.Success)
@@ -412,7 +425,7 @@ namespace Ven4Tools.ViewModels
                 LocalizationService.Choose(ProfileService.Current.Language);
 
                 MessageBox.Show(
-                    result.Message + "\n\nНастройки применены. Избранное обновится после перезапуска приложения.",
+                    TransferStatusText + "\n\n" + Tr("Настройки применены."),
                     "Импорт настроек", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)

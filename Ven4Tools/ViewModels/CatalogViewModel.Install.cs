@@ -15,7 +15,8 @@ namespace Ven4Tools.ViewModels
     {
         // ── Установка ────────────────────────────────────────────────────────────
 
-        public int SelectedCount => Apps.Count(a => a.IsSelected);
+        /// <summary>Сколько поставит кнопка: отмеченное, но недоступное в счёт не идёт.</summary>
+        public int SelectedCount => Apps.Count(a => a.IsSelected && a.IsSelectable);
 
         /// <summary>
         /// Отметка строки изменилась. Кроме счётчика, заново опрашиваются команды
@@ -27,6 +28,7 @@ namespace Ven4Tools.ViewModels
         private void OnRowSelectionChanged()
         {
             RefreshSelection();
+            UpdateSpaceStatus();
             System.Windows.Input.CommandManager.InvalidateRequerySuggested();
         }
 
@@ -109,13 +111,19 @@ namespace Ven4Tools.ViewModels
                 return null;
             }
 
+            // Версии — те, что выбраны в момент нажатия: список версий может догрузиться и
+            // сменить выбор строки уже посреди пачки.
+            var versions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var row in selected)
+                if (row.PinnedVersion is { } pinned) versions[row.AppId] = pinned;
+
             // Состав пачки — в очередь на случай перезагрузки: если клиент не дойдёт до
             // конца, при следующем запуске он предложит поставить оставшееся.
-            PendingInstallQueue.Default.Begin(selected.Select(r => r.AppId), SelectedInstallDrive.TrimEnd('\\'));
+            PendingInstallQueue.Default.Begin(selected.Select(r => r.AppId), SelectedInstallDrive.TrimEnd('\\'), versions);
 
             _installCts = new CancellationTokenSource();
             var token = _installCts.Token;
-            InstallStatusText = $"⏳ Установка 0/{selected.Count}...";
+            InstallStatusText = $"⏳ Установка 0/{selected.Count + dropped.Count}...";
 
             // Шаг 2: приём хода установки от каждой программы.
             var progress = CreateBatchProgress();
@@ -164,7 +172,7 @@ namespace Ven4Tools.ViewModels
             {
               foreach (var row in selected)
               {
-                await InstallBatchRowAsync(row, selected.Count, tally, progress, ConfirmPmInstall, batchMode, token);
+                await InstallBatchRowAsync(row, versions.GetValueOrDefault(row.AppId), selected.Count + dropped.Count, tally, progress, ConfirmPmInstall, batchMode, token);
               }
 
               // Упавшие из-за занятого Windows Installer (1618) — один повтор в конце набора:
@@ -182,7 +190,7 @@ namespace Ven4Tools.ViewModels
                 {
                     Log($"🔁 Повтор в конце набора: {busy.Count} — не встали, пока Windows Installer был занят ({string.Join(", ", busy.Select(r => r.DisplayName))})");
                     foreach (var row in busy)
-                        await InstallBatchRowAsync(row, selected.Count, tally, progress, ConfirmPmInstall, batchMode, token);
+                        await InstallBatchRowAsync(row, versions.GetValueOrDefault(row.AppId), selected.Count + dropped.Count, tally, progress, ConfirmPmInstall, batchMode, token);
                 }
               }
             }, token);
@@ -217,7 +225,8 @@ namespace Ven4Tools.ViewModels
                 PublishFailedInstalls(tally.FailedRows, batchStartedUtc);
                 // Поставленное из набора убираем: кнопка считала его и обещала «Установить (4)» вместо одной.
                 foreach (var row in tally.InstalledRows) row.IsSelected = false;
-                _ = UpdateSpaceStatusAsync();
+                LoadAvailableDisks();
+                UpdateSpaceStatus();
             }
 
             return new InstallBatchResult(tally.InstalledRows, tally.FailedRows, cancelled, tally.RebootRows, tally.AlreadyInstalledRows);
@@ -307,7 +316,7 @@ namespace Ven4Tools.ViewModels
 
         /// <summary>Установка одной программы пачки под общей блокировкой установки.</summary>
         private async Task InstallBatchRowAsync(
-            AppRowViewModel row, int total, InstallBatchTally tally, IProgress<AppInstallProgress> progress,
+            AppRowViewModel row, string? version, int total, InstallBatchTally tally, IProgress<AppInstallProgress> progress,
             Func<string, Task<bool>> confirmPmInstall, bool batchMode, CancellationToken token)
         {
             // Отмена во время ожидания и между программами — это отмена, а не
@@ -321,7 +330,7 @@ namespace Ven4Tools.ViewModels
                 try
                 {
                     result = await _installService!.InstallAppAsync(
-                        row.App, _wingetSources, token, progress, SelectedInstallDrive, row.PinnedVersion, confirmPmInstall,
+                        row.App, _wingetSources, token, progress, SelectedInstallDrive, version, confirmPmInstall,
                         skipIfInstalled: batchMode);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
@@ -347,8 +356,7 @@ namespace Ven4Tools.ViewModels
                         if (result.Progress.RebootRequired) tally.RebootRows.Add(row);
                     }
                     PendingInstallQueue.Default.MarkDone(row.AppId);
-                    if (row.PinnedVersion != null && row.VersionOptions.Count > 1)
-                        _versionTracker.TrackInstall(row.AppId, row.PinnedVersion, row.VersionOptions[1]);
+                    TrackVersion(row, version, result.Progress.Outcome);
                     row.JustInstalled = true;
                 }
                 else
@@ -361,20 +369,38 @@ namespace Ven4Tools.ViewModels
             finally { InstallationService.InstallSemaphore.Release(); }
         }
 
+        /// <summary>
+        /// Записывает выбранную версию как поставленную — только если установка подтверждена:
+        /// «уже установлено» и «не удалось подтвердить» тоже успех, но версия там другая.
+        /// </summary>
+        private void TrackVersion(AppRowViewModel row, string? version, InstallOutcome outcome)
+        {
+            if (ShouldTrackVersion(version, outcome))
+                _versionTracker.TrackInstall(row.AppId, version!, row.LatestVersion ?? version!);
+        }
+
+        internal static bool ShouldTrackVersion(string? version, InstallOutcome outcome) =>
+            version != null && outcome == InstallOutcome.ConfirmedSuccess;
+
         /// <summary>Итог пачки: строка состояния, запись в журнал и уведомление.</summary>
         private void ReportBatchFinished(InstallBatchTally tally)
         {
             // При ошибках сразу указываем, где смотреть причину и как повторить —
             // иначе итог «ошибок: N» остаётся числом без объяснения.
-            InstallStatusText = tally.Failed > 0
-                ? $"✅ Установка завершена. Успешно: {tally.Completed}, ошибок: {tally.Failed} — причины в блоке «Не установлено»"
-                : $"✅ Установка завершена. Успешно: {tally.Completed}, ошибок: {tally.Failed}";
+            var parts = new List<string>();
+            parts.Add(tally.Failed > 0
+                ? tally.Completed > 0
+                    ? $"⚠ Установка завершена. Успешно: {tally.Completed}, ошибок: {tally.Failed} — причины в блоке «Не установлено»"
+                    : $"❌ Ничего не установлено. Ошибок: {tally.Failed} — причины в блоке «Не установлено»"
+                : $"✅ Установка завершена. Успешно: {tally.Completed}, ошибок: {tally.Failed}");
             if (tally.AlreadyInstalledRows.Count > 0)
-                InstallStatusText += $". Уже были установлены, пропущено: {tally.AlreadyInstalledRows.Count}";
+                parts.Add($". Уже были установлены, пропущено: {tally.AlreadyInstalledRows.Count}");
             // Одна просьба о перезагрузке на весь набор — в конце, а не посреди установки.
             if (tally.RebootRows.Count > 0)
-                InstallStatusText += $". Нужна перезагрузка: {string.Join(", ", tally.RebootRows.Select(r => r.DisplayName))}";
-            Log(InstallStatusText);
+                parts.Add($". Нужна перезагрузка: {string.Join(", ", tally.RebootRows.Select(r => r.DisplayName))}");
+            // Части переводятся по одной: склеенную строку перевод не узнаёт.
+            InstallStatusText = string.Concat(parts.Select(p => Tr(p)));
+            Log(string.Concat(parts));
 
             // Чекбокс "Показывать уведомления о завершении установки" на «Настройках»
             // раньше сохранялся, но ничего не включал — уведомления не существовало.
@@ -454,25 +480,61 @@ namespace Ven4Tools.ViewModels
             item.RetryStatus = "⏳ Повторная установка...";
             Log($"🔁 Повтор установки: {row.DisplayName}");
 
+            // То же правило, что у списка и карточки, по свежей проверке.
+            _availabilityChecker.ClearCache();
+            using (var sem = new SemaphoreSlim(1))
+                await CheckOneAvailabilityAsync(row, sem);
+            if (row.IsInstallBlocked)
+            {
+                item.UpdateFailure(item.Method, row.InstallBlockedReason);
+                item.RetryStatus = "❌ Повтор не удался";
+                Log($"⏭ {row.DisplayName}: {row.InstallBlockedReason}");
+                return;
+            }
+            if (Views.UiGuards.WarnIfInstallBusy())
+            {
+                item.RetryStatus = "";
+                return;
+            }
+
             var retryStartedUtc = DateTime.UtcNow;
             var progress = new Progress<AppInstallProgress>(p => item.RetryStatus = p.Status);
 
-            await InstallationService.InstallSemaphore.WaitAsync();
-            bool success;
-            string message;
+            // Между программами идущей пачки повтор встаёт в ту же очередь, а кнопка «Отмена»
+            // принадлежит пачке; без пачки она отменяет повтор.
+            bool ownsCancel = !IsInstalling;
+            using var cts = new CancellationTokenSource();
+            if (ownsCancel)
+            {
+                _installCts = cts;
+                IsInstalling = true;
+            }
+            (bool Success, string Message, AppInstallProgress Progress) result;
+            string? version = row.PinnedVersion;
             try
             {
-                var result = await _installService.InstallAppAsync(
-                    row.App, _wingetSources, CancellationToken.None, progress, SelectedInstallDrive,
-                    row.PinnedVersion, Views.UiGuards.ConfirmPackageManagerInstallAsync);
-                success = result.Success;
-                message = result.Message;
+                await InstallationService.InstallSemaphore.WaitAsync(cts.Token);
+                try
+                {
+                    result = await _installService.InstallAppAsync(
+                        row.App, _wingetSources, cts.Token, progress, SelectedInstallDrive,
+                        version, Views.UiGuards.ConfirmPackageManagerInstallAsync);
+                }
+                finally
+                {
+                    InstallationService.InstallSemaphore.Release();
+                }
             }
             catch (OperationCanceledException)
             {
-                // CancellationToken.None исключает отмену пользователем именно ЗДЕСЬ —
-                // долетевшее исключение это внутренний таймаут (например HttpClient.
-                // Timeout на прямой загрузке), не связанный с переданным токеном. Раньше
+                if (cts.IsCancellationRequested)
+                {
+                    item.RetryStatus = "⏹️ Установка отменена";
+                    Log($"⏹️ Установка {row.DisplayName} прервана");
+                    return;
+                }
+                // Отмены пользователем не было — долетевшее исключение это внутренний
+                // таймаут (например HttpClient.Timeout на прямой загрузке). Раньше
                 // этот путь не ловился: строка на весь оставшийся сеанс замирала на
                 // "⏳ Повторная установка...", а исключение тихо гасилось центральным
                 // RelayCommand.FromAsync без всякого следа для пользователя.
@@ -482,23 +544,34 @@ namespace Ven4Tools.ViewModels
             }
             finally
             {
-                InstallationService.InstallSemaphore.Release();
+                if (ownsCancel)
+                {
+                    _installCts = null;
+                    IsInstalling = false;
+                }
             }
 
-            if (success)
+            InstallNotice.Show(row.DisplayName, result.Success, result.Message);
+            if (result.Success)
             {
                 row.JustInstalled = true;
+                row.IsSelected = false;
                 // Та же запись версии, что и в обычной пакетной установке
-                // (InstallSelectedAsync выше в этом файле) —
-                // повтор должен обновлять "версия, установленная в прошлый раз" наравне
-                // с обычным путём, а не только успех с первой попытки.
-                if (row.PinnedVersion != null && row.VersionOptions.Count > 1)
-                    _versionTracker.TrackInstall(row.AppId, row.PinnedVersion, row.VersionOptions[1]);
+                // (InstallSelectedAsync выше в этом файле).
+                TrackVersion(row, version, result.Progress.Outcome);
                 Log($"✅ Повторная установка удалась: {row.DisplayName}");
                 FailedInstalls.Remove(item);
                 RaiseFailedInstallsChanged();
+                // Иначе строка состояния и дальше звала в блок «Не установлено», которого уже нет.
+                string status = Tr($"✅ {row.DisplayName}: повтор удался");
+                if (FailedInstalls.Count > 0)
+                    status += ". " + Tr($"Не установлено: {FailedInstalls.Count}");
+                if (result.Progress.RebootRequired)
+                    status += Tr($". Нужна перезагрузка: {row.DisplayName}");
+                InstallStatusText = status;
                 await UpdateInstalledStatusAsync();
-                _ = UpdateSpaceStatusAsync();
+                LoadAvailableDisks();
+                UpdateSpaceStatus();
                 return;
             }
 
@@ -509,7 +582,7 @@ namespace Ven4Tools.ViewModels
                 InstallFailureReport.MethodLabel(record?.Method),
                 !string.IsNullOrWhiteSpace(record?.Error)
                     ? record!.Error
-                    : (string.IsNullOrWhiteSpace(message) ? "Причина неизвестна" : message));
+                    : (string.IsNullOrWhiteSpace(result.Message) ? "Причина неизвестна" : result.Message));
             item.RetryStatus = "❌ Повтор не удался";
             Log($"❌ Повторная установка не удалась: {row.DisplayName}");
         }

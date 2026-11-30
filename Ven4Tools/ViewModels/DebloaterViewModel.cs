@@ -144,19 +144,35 @@ namespace Ven4Tools.ViewModels
                 throw new InvalidOperationException(
                     "Очистка системы уже выполняется — дождитесь её завершения.");
 
+            var items = _allItems.Where(i => ids.Contains(i.Id)).ToList();
+            // Тот же отказ, что у «Применить»: испорченный файл отката ещё не разобран.
+            if (BrokenUndoMessage(items) is { } broken)
+            {
+                AppLogger.Write("⚠️ Очистка: " + broken);
+                throw new InvalidOperationException(broken);
+            }
+
             ApplyEnabled = false;
             try
             {
-                var items = _allItems.Where(i => ids.Contains(i.Id)).ToList();
-                int succeeded = 0;
+                await DropRedirectedOneDriveAsync(items);
+                var oneDrive = items.FirstOrDefault(i => i.Id == DebloatTweakExecutor.OneDriveId);
+                if (oneDrive != null && MessageBox.Show(
+                        "OneDrive будет удалён: синхронизация остановится, файлы в облаке и папка OneDrive на диске останутся.\n\nУдалить OneDrive?",
+                        "Ven4Tools — OneDrive", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+                    items.Remove(oneDrive);
+
+                var appliedOk = new List<DebloatItem>();
                 foreach (var item in items)
                 {
                     progress?.Report(item.Name);
                     bool ok = await DebloatTweakExecutor.ApplyItemAsync(item.Category, item.Id, item.Name, ct);
                     AppLogger.Write($"{(ok ? "✅" : "❌")} {item.Name} (из снапшота)");
-                    if (ok) succeeded++;
+                    if (ok) appliedOk.Add(item);
                 }
-                return (succeeded, items.Count);
+                if (appliedOk.Any(i => DebloatTweakExecutor.NeedsExplorerRestart(i.Id)))
+                    await OfferExplorerRestartAsync();
+                return (appliedOk.Count, items.Count);
             }
             finally
             {
@@ -186,8 +202,7 @@ namespace Ven4Tools.ViewModels
 
             // Файл отката был испорчен и отложен в .bad: пока его не разобрали, твики с
             // откатом не применяются — иначе «как было» снялось бы уже с правок Ven4Tools.
-            if (selected.Any(i => DebloatTweakExecutor.IsUndoable(i.Category, i.Id))
-                && DebloatUndoService.Default.BrokenMessage is { } broken)
+            if (BrokenUndoMessage(selected) is { } broken)
             {
                 AppLogger.Write("⚠️ Очистка: " + broken);
                 StatusText = "⚠️ " + broken;
@@ -206,24 +221,11 @@ namespace Ven4Tools.ViewModels
             {
                 // OneDrive с перенесёнными в него папками не удаляется — говорим об этом
                 // до общего подтверждения, а не после, и снимаем с него отметку.
-                var oneDrive = selected.FirstOrDefault(i => i.Id == DebloatTweakExecutor.OneDriveId);
-                if (oneDrive != null)
+                if (await DropRedirectedOneDriveAsync(selected) && selected.Count == 0)
                 {
-                    var redirected = await Task.Run(OneDriveRemovalService.FindRedirectedFolders);
-                    if (redirected.Count > 0)
-                    {
-                        oneDrive.IsSelected = false;
-                        selected.Remove(oneDrive);
-                        MessageBox.Show(OneDriveRemovalService.RedirectedMessage(redirected) +
-                                        (selected.Count > 0 ? "\n\nОстальные выбранные действия будут применены." : ""),
-                            "Ven4Tools — OneDrive", MessageBoxButton.OK, MessageBoxImage.Warning);
-                        if (selected.Count == 0)
-                        {
-                            StatusText = "OneDrive не удалён: в него перенесены папки профиля";
-                            ProgressVisible = Visibility.Collapsed;
-                            return;
-                        }
-                    }
+                    StatusText = "OneDrive не удалён: в него перенесены папки профиля";
+                    ProgressVisible = Visibility.Collapsed;
+                    return;
                 }
 
                 // Единый диалог: подтверждение действия (Отмена = прервать) + предложение
@@ -271,7 +273,9 @@ namespace Ven4Tools.ViewModels
                 else
                 {
                     ProgressValue = 100;
-                    StatusText = $"✅ Готово: применено {succeeded} из {selected.Count}";
+                    StatusText = succeeded == selected.Count
+                        ? $"✅ Готово: применено {succeeded} из {selected.Count}"
+                        : $"⚠️ Применено {succeeded} из {selected.Count} — подробности в журнале";
                 }
 
                 if (appliedOk.Any(i => DebloatTweakExecutor.NeedsExplorerRestart(i.Id)))
@@ -284,6 +288,29 @@ namespace Ven4Tools.ViewModels
                 _cts?.Dispose(); _cts = null;
                 RefreshUndoFlags();
             }
+        }
+
+        /// <summary>Отказ «файл отката испорчен», если среди твиков есть возвращаемые; null — отказа нет.</summary>
+        private static string? BrokenUndoMessage(IEnumerable<DebloatItem> items) =>
+            items.Any(i => DebloatTweakExecutor.IsUndoable(i.Category, i.Id)) ? DebloatUndoService.Default.BrokenMessage : null;
+
+        /// <summary>
+        /// OneDrive с перенесёнными в него папками не удаляется: снимает его с отметки и из
+        /// списка, говорит об этом и возвращает true.
+        /// </summary>
+        private static async Task<bool> DropRedirectedOneDriveAsync(List<DebloatItem> items)
+        {
+            var oneDrive = items.FirstOrDefault(i => i.Id == DebloatTweakExecutor.OneDriveId);
+            if (oneDrive == null) return false;
+            var redirected = await Task.Run(OneDriveRemovalService.FindRedirectedFolders);
+            if (redirected.Count == 0) return false;
+
+            oneDrive.IsSelected = false;
+            items.Remove(oneDrive);
+            MessageBox.Show(OneDriveRemovalService.RedirectedMessage(redirected) +
+                            (items.Count > 0 ? "\n\nОстальные выбранные действия будут применены." : ""),
+                "Ven4Tools — OneDrive", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return true;
         }
 
         // ── Точечный откат ───────────────────────────────────────────────────────

@@ -151,7 +151,8 @@ namespace Ven4Tools.ViewModels
                 if (!volume.IsReady) continue;
 
                 string label = string.IsNullOrWhiteSpace(volume.Label) ? "" : $" «{volume.Label}»";
-                string free = BenchmarkReportBuilder.FormatCapacity(volume.FreeBytes);
+                // Двоичные единицы — как в каталоге и в «Месте и файлах».
+                string free = DiskCleanupService.FormatSize(volume.FreeBytes);
                 options.Add(new VolumeOptionItem
                 {
                     // Две цельные строки, а не склейка с хвостом «, системный»: каждая
@@ -185,6 +186,19 @@ namespace Ven4Tools.ViewModels
         }
 
         /// <summary>
+        /// Вкладку снова показали: место на томе могли освободить или занять. Пересобираем
+        /// предупреждения, только если от этого меняется «можно запускать».
+        /// </summary>
+        public async Task RefreshOnShowAsync()
+        {
+            if (_running || _selectedVolume is not { } volume) return;
+            long size = SelectedFileSize;
+            bool allowed = await Task.Run(() => BenchmarkWarningService.TryValidateFreeSpace(
+                volume, size, BenchmarkWarningService.ReadFreeBytes(volume), out _));
+            if (allowed != IsRunEnabled && !_running) await RefreshWarningsAsync();
+        }
+
+        /// <summary>
         /// Пересобирает список предупреждений и решает, можно ли запускать тест.
         ///
         /// Выбор накопителя перевыставляет и том, поэтому метод легко вызывается несколько
@@ -208,7 +222,7 @@ namespace Ven4Tools.ViewModels
 
             var volume = _selectedVolume;
             bool allowed = BenchmarkWarningService.TryValidateFreeSpace(
-                volume, SelectedFileSize, out string blockingError);
+                volume, SelectedFileSize, BenchmarkWarningService.ReadFreeBytes(volume), out string blockingError);
 
             // Опрос состояния шифрования тома занимает у Windows несколько секунд, поэтому
             // объясняем пользователю, почему кнопка запуска пока недоступна.

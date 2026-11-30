@@ -33,7 +33,7 @@ namespace Ven4Tools.ViewModels
 
             string installerPath = _downloadedFilePath;
 
-            var (displayName, _) = GetSelectedVersion();
+            var (displayName, productId) = GetSelectedVersion();
 
             IsInstalling = true;
             HasDownloadedInstaller = false;
@@ -85,14 +85,30 @@ namespace Ven4Tools.ViewModels
                 token.ThrowIfCancellationRequested();
 
                 // Шаг 5: итог.
-                RestoreRegion();
+                bool regionBack = RestoreRegion();
                 regionChanged = false;
-                AppLogger.Write("✅ Установка завершена — регион восстановлен");
-                SetProgress(true, "✅ Офис установлен!", 100, "Регион восстановлен");
+                string regionNote = regionBack
+                    ? "Регион восстановлен"
+                    : "Регион Windows вернулся не полностью, клиент повторит при следующем запуске";
 
-                if (!SaveInstaller)
+                // Процесс C2R мог не найтись или не дождаться конца — «установлен» говорим
+                // только по тому, что видно в системе.
+                RefreshInstalledOfficeState();
+                if (IsProductInstalled(InstalledOffice, productId))
                 {
-                    TryDeleteDownloadedInstaller();
+                    AppLogger.Write("✅ Установка завершена");
+                    SetProgress(true, "✅ Офис установлен!", 100, regionNote);
+
+                    if (!SaveInstaller)
+                    {
+                        TryDeleteDownloadedInstaller();
+                    }
+                }
+                else
+                {
+                    AppLogger.Write($"⚠️ {displayName} в системе не найден — установка не подтверждена, установщик сохранён");
+                    SetProgress(true, "⚠️ Установка не подтверждена", 0,
+                        "Выбранный Office в системе не найден. Если установщик Office ещё работает, дождитесь его завершения.");
                 }
             }
             catch (OperationCanceledException)
@@ -121,8 +137,8 @@ namespace Ven4Tools.ViewModels
 
                 if (regionChanged)
                 {
-                    RestoreRegion();
-                    AppLogger.Write("🔁 Регион восстановлен (аварийный сброс)");
+                    if (RestoreRegion())
+                        AppLogger.Write("🔁 Регион восстановлен (аварийный сброс)");
                 }
                 _cancellationTokenSource?.Dispose();
                 _cancellationTokenSource = null;

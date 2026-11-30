@@ -25,6 +25,7 @@ namespace Ven4Tools.ViewModels
             _lastRunFindings.Clear();
             HealthFindingsText = "";
             ShowPlaceholders = false;
+            int readFailures = SystemHealthService.ReadFailures;
 
             try
             {
@@ -39,6 +40,9 @@ namespace Ven4Tools.ViewModels
                     _lastRunHadCritical = true;
                     _lastRunFindings.Add("🔴 «Проверка оперативной памяти»: найдены ошибки");
                 }
+
+                // Службы при сбое отдают пустой ответ, а не исключение.
+                if (SystemHealthService.ReadFailures != readFailures) _lastRunIncomplete = true;
 
                 if (_lastRunHadCritical)
                 {

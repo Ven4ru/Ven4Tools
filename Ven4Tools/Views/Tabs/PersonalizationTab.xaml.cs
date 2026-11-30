@@ -60,6 +60,13 @@ namespace Ven4Tools.Views.Tabs
             // (FindResource), сами о смене темы клиента они не узнают. Отписки нет:
             // экземпляр вкладки один на весь сеанс (как у ViewModel других вкладок).
             ThemeService.ThemeChanged += () => Dispatcher.Invoke(() => { Refresh(); RefreshTaskbarSelection(); });
+            _ = Task.Run(_themes.RestoreEarsIfMissing);
+            // «Автозагрузка» могла выключить «Свой Пуск» или ушки, пока вкладку не показывали.
+            Loaded += (_, _) => TabInitGuard.RunSync(() =>
+            {
+                if (_startState.Enabled && _startMenu.AutostartOff != _startAutostartOff) RefreshStartMenu();
+                if (_themes.EarsAutostartOff != _earsAutostartOff) RefreshTaskbar();
+            }, "PersonalizationTab.Loaded");
         }
 
         // ── Панель задач и Пуск (блок 1, дизайн 04.11.2026) ─────────────────
@@ -220,6 +227,7 @@ namespace Ven4Tools.Views.Tabs
                 var applied = _themes.AppliedTheme;
                 txtTaskbarStatus.Text = broken != null ? "⚠️ " + broken
                     : applied != null ? string.Format(Tr("✓ Применена тема «{0}»"), Tr(applied.Title)) : "";
+                ShowEarsAutostart();
             }
             catch (Exception ex)
             {
@@ -227,6 +235,14 @@ namespace Ven4Tools.Views.Tabs
             }
             finally { _loading = false; }
             UpdatePreview();
+        }
+
+        /// <summary>Ушки включены, а автозапуск у них выключен в «Автозагрузке» — иначе вкладка обещала бы лишнее.</summary>
+        private void ShowEarsAutostart()
+        {
+            _earsAutostartOff = _themes.EarsAutostartOff;
+            if (TaskbarBrokenMessage() == null && _themes.Current.Ears && _earsAutostartOff)
+                txtTaskbarStatus.Text = "⚠️ Автозапуск ушек выключен в «Автозагрузке». «Применить» включит его снова.";
         }
 
         private void RefreshPresets()
@@ -512,6 +528,8 @@ namespace Ven4Tools.Views.Tabs
         private StartMenuService.State _startState = new();
         private string? _startBroken;
         private bool _startAvailable;
+        private bool _startAutostartOff;
+        private bool _earsAutostartOff;
 
         private void RefreshStartMenu()
         {
@@ -521,6 +539,7 @@ namespace Ven4Tools.Views.Tabs
                 _startAvailable = StartMenuService.Available;
                 _startState = _startMenu.Current;
                 _startBroken = _startMenu.BrokenBackup;
+                _startAutostartOff = _startState.Enabled && _startMenu.AutostartOff;
                 if (_startState.Enabled) chkStartWinKey.IsChecked = _startState.WinKey;
                 btnStartShow.IsEnabled = _startState.Enabled;
                 // Испорченный файл состояния: «Включить» отказывает, а «Выключить» доступно —
@@ -528,6 +547,7 @@ namespace Ven4Tools.Views.Tabs
                 btnStartDisable.IsEnabled = _startState.Enabled || _startBroken != null;
                 txtStartStatus.Text = _startBroken != null ? "⚠️ " + UndoFileGuard.BrokenMessage(_startBroken)
                     : !_startAvailable ? "Файлы программы не найдены"
+                    : _startAutostartOff ? "⚠️ Автозапуск выключен в «Автозагрузке». «Включить» вернёт его."
                     : _startState.Enabled ? (_startState.WinKey ? "✓ Включён — клавиша Win и Ctrl+Alt+Пробел" : "✓ Включён — Ctrl+Alt+Пробел")
                     : "Выключен";
             }
@@ -538,10 +558,10 @@ namespace Ven4Tools.Views.Tabs
             UpdateStartEnable();
         }
 
-        /// <summary>«Включить» доступно, пока «Свой Пуск» выключен или выбран другой режим клавиши Win.</summary>
+        /// <summary>«Включить» доступно, пока «Свой Пуск» выключен, выключен его автозапуск или выбран другой режим клавиши Win.</summary>
         private void UpdateStartEnable() =>
             btnStartEnable.IsEnabled = _startAvailable && _startBroken == null
-                && (!_startState.Enabled || (chkStartWinKey.IsChecked == true) != _startState.WinKey);
+                && (!_startState.Enabled || _startAutostartOff || (chkStartWinKey.IsChecked == true) != _startState.WinKey);
 
         private async void StartMenuEnable_Click(object sender, RoutedEventArgs e)
         {

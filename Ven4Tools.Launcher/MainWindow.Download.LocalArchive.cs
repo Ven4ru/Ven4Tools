@@ -60,6 +60,10 @@ namespace Ven4Tools.Launcher
             };
             if (dialog.ShowDialog() != true) return;
 
+            // То же предупреждение, что у первой загрузки: клиент уже стоит — он и так запускается.
+            if (!File.Exists(Path.Combine(_clientPath, LauncherPaths.ClientExeName))
+                && !ConfirmSmartAppControlBeforeInstall()) return;
+
             // Диалог мог провисеть сколько угодно — за это время фоновая проверка
             // обновлений могла начать тихую установку. Занять слот и убедиться, что он
             // свободен, — теперь одно неделимое действие.

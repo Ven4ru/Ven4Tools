@@ -197,6 +197,7 @@ namespace Ven4Tools.ViewModels
                 AppLogger.Write(result.Success
                     ? $"✅ {entry.AppName}: {result.Message}"
                     : $"❌ {entry.AppName}: {result.Message}");
+                InstallNotice.Show(entry.AppName, result.Success, result.Message);
             }
             catch (OperationCanceledException)
             {

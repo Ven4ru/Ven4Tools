@@ -12,6 +12,9 @@ namespace Ven4Tools.Launcher
         {
             try
             {
+                // Правда — в реестре: галка установщика пишет только туда, а файла настроек
+                // при первом запуске ещё нет.
+                _autostart = GetAutostart();
                 if (File.Exists(_settingsPath))
                 {
                     var json = File.ReadAllText(_settingsPath);
@@ -22,8 +25,6 @@ namespace Ven4Tools.Launcher
                         _installPath                 = settings.InstallPath ?? "";
                         _clientPath                  = settings.ClientPath  ?? "";
                         _backgroundUpdates           = settings.BackgroundUpdates;
-                        // Правда — в реестре: галка установщика пишет только туда.
-                        _autostart                   = GetAutostart();
                         _startMinimized              = settings.StartMinimized;
                         _autoUpdateClient            = settings.AutoUpdateClient;
                         // Незнакомое/повреждённое значение enum (например, из битого
@@ -152,9 +153,19 @@ namespace Ven4Tools.Launcher
             {
                 using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
                     @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run");
-                return key?.GetValue("Ven4Tools.Launcher") != null;
+                return key?.GetValue("Ven4Tools.Launcher") != null && !IsAutostartDisabledInWindows();
             }
             catch { return false; }
+        }
+
+        // Отметка «выключено» из «Автозагрузки» и Диспетчера задач: запись Run есть, но Windows её не запускает.
+        private const string StartupApprovedRun =
+            @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
+
+        private static bool IsAutostartDisabledInWindows()
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(StartupApprovedRun);
+            return key?.GetValue("Ven4Tools.Launcher") is byte[] { Length: > 0 } mark && (mark[0] & 1) != 0;
         }
 
         private static void SetAutostart(bool enable)
@@ -170,6 +181,8 @@ namespace Ven4Tools.Launcher
                     string exe = System.Diagnostics.Process.GetCurrentProcess().MainModule?.FileName ?? "";
                     if (string.IsNullOrEmpty(exe)) return; // single-file publish — MainModule может быть null
                     key.SetValue("Ven4Tools.Launcher", $"\"{exe}\"");
+                    using var approved = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(StartupApprovedRun, writable: true);
+                    approved?.DeleteValue("Ven4Tools.Launcher", throwOnMissingValue: false);
                 }
                 else
                 {

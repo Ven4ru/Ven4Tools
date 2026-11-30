@@ -80,12 +80,15 @@ namespace Ven4Tools
             _mascot    = new MascotController(imgMascot);
             _pins      = new PinsStripController(pnlPins, wrapPins, this,
                              () => _catalogTab?.SelectedInstallDrive
-                                   ?? System.IO.Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\");
+                                   ?? System.IO.Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\",
+                             () => _catalogTab?.RefreshInstalledIfChanged());
             // Именованный обработчик — отписываемся в OnClosed. Источник изменения —
             // либо сама полоса (снятие пина), либо кнопка 📌 в открытой карточке
             // приложения (AppCardViewModel.TogglePinCommand) — у карточки нет прямой
             // ссылки на _pins, только на общий сервис.
             PinnedAppsService.Changed += OnPinsChanged;
+            // «Параноидальный режим» меняет индикатор связи, а события сети при этом нет.
+            ProfileService.Changed += OnProfileChanged;
             _drop      = new InstallerDropHandler(this, pnlDropOverlay,
                              app => _catalogTab?.AddLocalInstallerApp(app));
             _tray      = new TrayIconController(Dispatcher, ShowFromTray, ForceExit);
@@ -223,6 +226,8 @@ namespace Ven4Tools
         private void OnConnectivityChanged(bool online) =>
             Dispatcher.Invoke(() => UpdateTabVisibility());
 
+        private void OnProfileChanged() => Dispatcher.BeginInvoke(UpdateConnectionIndicator);
+
         private void OnPinsChanged() => Dispatcher.Invoke(() => _pins.Refresh());
 
         private void OnWindowsUpdateCountChanged() => Dispatcher.Invoke(() =>
@@ -239,6 +244,7 @@ namespace Ven4Tools
             ConnectivityMonitor.StatusChanged -= OnConnectivityChanged;
             WindowsUpdateBackgroundService.CountChanged -= OnWindowsUpdateCountChanged;
             PinnedAppsService.Changed -= OnPinsChanged;
+            ProfileService.Changed -= OnProfileChanged;
             ThemeService.ThemeChanged -= OnThemeChanged;
             _tray.UnregisterNotifier();
             _activeTasksTimer?.Stop();
@@ -383,6 +389,12 @@ namespace Ven4Tools
             {
                 text = "Принудительный офлайн";
                 brushKey = "StatusWarning";
+            }
+            else if (ProfileService.Current.ParanoidMode)
+            {
+                // В этом режиме связь не опрашивается, «доступен» было бы выдумкой.
+                text = "Связь не проверяется";
+                brushKey = "TextSecondary";
             }
             else if (!online && onlineForced)
             {

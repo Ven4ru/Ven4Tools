@@ -107,7 +107,8 @@ namespace Ven4Tools.Services
             // Офлайн: сеть не трогаем, отвечаем только по локальному кэшу
             if (OfflineService.IsOffline)
             {
-                if (OfflineService.HasCachedInstaller(app.Id))
+                // Без SHA256 установка кэш не берёт.
+                if (HashHelper.HasExpectedHash(app.Sha256) && OfflineService.HasCachedInstaller(app.Id))
                     return (AvailabilityStatus.Available, OfflineService.GetCachedInstallerSizeMB(app.Id));
                 return (AvailabilityStatus.Unknown, 0);
             }
@@ -223,9 +224,9 @@ namespace Ven4Tools.Services
             return (AvailabilityStatus.Unavailable, 0);
         }
 
-        /// <summary>ID магазина Microsoft: 12 заглавных букв и цифр без точки (9NKSQGP7F2NH).</summary>
+        /// <summary>ID магазина Microsoft: 12 заглавных букв и цифр без точки (9NKSQGP7F2NH) или 14 с «XP» в начале.</summary>
         internal static bool IsStoreId(string id) =>
-            id.Length == 12 && id.All(c => c is >= 'A' and <= 'Z' or >= '0' and <= '9');
+            (id.Length == 12 || id.Length == 14 && id.StartsWith("XP", StringComparison.Ordinal)) && id.All(c => c is >= 'A' and <= 'Z' or >= '0' and <= '9');
 
         // internal, а не private: разбор зависит от культуры потока, а поймать это
         // можно только тестом, который сам подменяет CurrentCulture на ru-RU.

@@ -14,8 +14,6 @@ namespace Ven4Tools
     {
         public WingetPackage? SelectedPackage { get; private set; }
         public string? CustomUrl { get; private set; }
-        public bool UseWingetFirst { get; private set; }
-        public bool UseUrlFirst { get; private set; }
 
         private readonly string _appName;
         private bool _hasWingetResults = false;
@@ -25,17 +23,22 @@ namespace Ven4Tools
         // Элемент «Ручной ввод», вставленный в список из поля ручного ID (если есть).
         private WingetPackage? _manualPackage;
 
-        public AlternativeSourceDialog(string appName)
+        /// <param name="hasCatalogHash">В каталоге есть SHA256: без него ссылку проверить нечем, и установка её не берёт.</param>
+        public AlternativeSourceDialog(string appName, bool hasCatalogHash)
         {
             InitializeComponent();
             _appName = appName;
+            if (!hasCatalogHash)
+            {
+                txtUrl.IsEnabled = false;
+                txtUrlHint.Text = "Для этой программы ссылка недоступна: в каталоге нет SHA256, проверить скачанный файл нечем.";
+            }
             // Через общий перехватчик, а не голой async void-лямбдой: сейчас
             // LoadWingetResultsAsync гасит всё сама, но любая будущая правка выше её
             // try сделает исключение неперехватываемым и уронит приложение.
             this.Loaded += (_, _) => TabInitGuard.Run(
                 LoadWingetResultsAsync,
                 "AlternativeSourceDialog.LoadWingetResultsAsync");
-            chkPriorityWinget.IsEnabled = false;
         }
 
         private async Task LoadWingetResultsAsync()
@@ -43,7 +46,6 @@ namespace Ven4Tools
             int gen = ++_searchGeneration;
             pbSearch.Visibility = Visibility.Visible;
             cmbResults.IsEnabled = false;
-            chkPriorityWinget.IsEnabled = false;
 
             try
             {
@@ -69,13 +71,11 @@ namespace Ven4Tools
                         cmbResults.ItemsSource = new ObservableCollection<WingetPackage>(results);
                         cmbResults.SelectedIndex = 0;
                         cmbResults.IsEnabled = true;
-                        chkPriorityWinget.IsEnabled = true;
                     }
                     else
                     {
                         _hasWingetResults = false;
                         cmbResults.IsEnabled = false;
-                        chkPriorityWinget.IsEnabled = false;
                     }
                 }
 
@@ -91,7 +91,6 @@ namespace Ven4Tools
                 if (string.IsNullOrWhiteSpace(txtManualId.Text))
                 {
                     cmbResults.IsEnabled = false;
-                    chkPriorityWinget.IsEnabled = false;
                 }
                 txtWingetLabel.Text = "⚠ Winget не ответил вовремя — введите ID вручную или укажите ссылку";
             }
@@ -102,7 +101,6 @@ namespace Ven4Tools
                 if (string.IsNullOrWhiteSpace(txtManualId.Text))
                 {
                     cmbResults.IsEnabled = false;
-                    chkPriorityWinget.IsEnabled = false;
                 }
                 System.Diagnostics.Debug.WriteLine($"Search error: {ex.Message}");
             }
@@ -131,7 +129,6 @@ namespace Ven4Tools
                 else
                 {
                     cmbResults.IsEnabled = false;
-                    chkPriorityWinget.IsEnabled = false;
                 }
                 CheckCanSave();
                 return;
@@ -164,15 +161,6 @@ namespace Ven4Tools
 
             cmbResults.SelectedItem = existing;
             cmbResults.IsEnabled = true;
-            // Флажок «Приоритет» обязан включаться вместе со списком. Он выключен в
-            // конструкторе и включался только при непустом результате поиска — а при
-            // пустом (winget ничего не нашёл, ради чего ручной ввод и существует)
-            // оставался выключенным навсегда. При этом BtnOk_Click читает его значение
-            // и для ручного ввода тоже: выключенный флажок нельзя отметить, поэтому
-            // UseWingetFirst для ручного ID был всегда false, а обещание подписи
-            // «Источник с галочкой „Приоритет“ будет использоваться первым» —
-            // недостижимым именно в том сценарии, где оно нужнее всего.
-            chkPriorityWinget.IsEnabled = true;
             _hasWingetResults = true;
             CheckCanSave();
         }
@@ -195,8 +183,6 @@ namespace Ven4Tools
             // уже стёр, или пакет, от которого он только что отказался.
             SelectedPackage = null;
             CustomUrl = null;
-            UseWingetFirst = false;
-            UseUrlFirst = false;
 
             if (_hasWingetResults && cmbResults.SelectedItem is WingetPackage selected)
             {
@@ -211,7 +197,6 @@ namespace Ven4Tools
                 if (result == MessageBoxResult.No) return;
 
                 SelectedPackage = selected;
-                UseWingetFirst = chkPriorityWinget.IsChecked == true;
             }
 
             // Ручной ввод ID: если из выпадающего списка ничего валидного не выбрано
@@ -227,7 +212,6 @@ namespace Ven4Tools
                     Version = "manual",
                     Source = "manual"
                 };
-                UseWingetFirst = chkPriorityWinget.IsChecked == true;
             }
 
             if (!string.IsNullOrWhiteSpace(txtUrl.Text))
@@ -240,7 +224,6 @@ namespace Ven4Tools
                     return;
                 }
                 CustomUrl = url;
-                UseUrlFirst = chkPriorityUrl.IsChecked == true;
             }
 
             if (SelectedPackage == null && CustomUrl == null)

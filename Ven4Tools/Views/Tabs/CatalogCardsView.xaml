@@ -571,7 +571,7 @@
                              когда в нём что-то есть: пустой набор не должен встречать
                              стопкой неактивных кнопок. -->
                         <Button x:Name="btnCancelInstall" Content="Отмена" Style="{StaticResource SideButton}"
-                                ToolTip="Остановит установку после завершения текущего шага. Уже установленные приложения останутся."
+                                ToolTip="Прервёт установку сразу: текущий установщик будет закрыт. Уже установленные приложения останутся."
                                 Command="{Binding CancelInstallCommand}"
                                 Visibility="{Binding IsInstalling, Converter={StaticResource BoolToVis}}"/>
                         <Button x:Name="btnClearSelection" Content="Очистить набор" Style="{StaticResource SideButton}"

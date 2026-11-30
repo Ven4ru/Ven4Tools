@@ -135,16 +135,11 @@ namespace Ven4Tools.Services
 
         private async Task CheckAppUpdatesAsync(CancellationToken ct)
         {
-            int count = await CountWingetUpgradesAsync(ct);
-            ct.ThrowIfCancellationRequested();
-
             // Проверка не состоялась: прошлое число для сравнения сохраняется, а
             // «Обзор» показывает «не проверено».
-            if (count < 0)
-            {
-                SetAvailableCount(-1);
-                return;
-            }
+            if (!await AvailableUpdates.RefreshAsync(ct)) return;
+            // Пропущенные (🔕) сюда не входят.
+            int count = AvailableUpdates.Count;
 
             // Уведомляем только при ИЗМЕНЕНИИ числа обновлений относительно прошлой
             // проверки — иначе одно и то же уведомление всплывало бы каждые 3 часа.
@@ -161,53 +156,18 @@ namespace Ven4Tools.Services
                     "Откройте вкладку «Установленные», чтобы обновить.");
             }
             _lastUpgradeCount = count;
-            SetAvailableCount(count);
         }
 
         /// <summary>
-        /// Сколько установленных программ можно обновить по последней фоновой проверке;
-        /// -1 — проверка ещё не выполнялась (или выключена в настройках). Нужен экрану
-        /// «Обзор»: уведомление в трее показывается один раз, а число должно быть видно
-        /// всё время.
+        /// Сколько установленных программ можно обновить; -1 — проверка ещё не выполнялась
+        /// (или выключена в настройках). Нужен экрану «Обзор»: уведомление в трее показывается
+        /// один раз, а число должно быть видно всё время. Источник — <see cref="AvailableUpdates"/>.
         /// </summary>
-        public static int AvailableCount { get; private set; } = -1;
-        public static event Action? CountChanged;
-
-        /// <summary>Число обновлений из раздела «Установленные»: «Обзор» до трёх часов показывал прежнее.</summary>
-        public static void ReportAvailableCount(int count) => SetAvailableCount(count);
-
-        private static void SetAvailableCount(int count)
+        public static int AvailableCount => AvailableUpdates.Count;
+        public static event Action? CountChanged
         {
-            if (AvailableCount == count) return;
-            AvailableCount = count;
-            CountChanged?.Invoke();
-        }
-
-        // Запускает winget upgrade и считает строки таблицы. Сам разбор — общий
-        // Ven4Tools.Shared.WingetOutputParser.ParseUpgradeTableRows (та же петля,
-        // что и в SystemViewModel.AppUpdates.ParseUpgradableRows и в лаунчере) —
-        // раньше была продублирована здесь отдельной копией цикла.
-        private async Task<int> CountWingetUpgradesAsync(CancellationToken ct)
-        {
-            try
-            {
-                var (code, output) = await WingetRunner.RunAsync(
-                    $"upgrade --include-unknown {WingetArgs.NonInteractiveLine}",
-                    TimeSpan.FromMinutes(3));
-                ct.ThrowIfCancellationRequested();
-
-                int count = Ven4Tools.Shared.WingetOutputParser.ParseUpgradeTableRows(output).Count;
-                // winget не запустился или не уложился во время: это «не проверено»,
-                // а не «обновлений нет» — иначе «Обзор» сообщал бы, что всё актуально.
-                if (code == -1 && count == 0)
-                {
-                    AppLogger.Write("[UpdateBg] winget upgrade не ответил — число обновлений неизвестно");
-                    return -1;
-                }
-                return count;
-            }
-            catch (OperationCanceledException) { throw; }
-            catch (Exception ex) { AppLogger.Write($"[UpdateBg] Ошибка winget upgrade: {ex.Message}"); return -1; }
+            add => AvailableUpdates.Changed += value;
+            remove => AvailableUpdates.Changed -= value;
         }
 
         // ── Вспомогательное ─────────────────────────────────────────────────────

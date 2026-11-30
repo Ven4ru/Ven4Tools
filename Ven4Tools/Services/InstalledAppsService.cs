@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace Ven4Tools.Services
@@ -197,6 +198,17 @@ namespace Ven4Tools.Services
             if (string.IsNullOrEmpty(wingetId)) return false;
             return _installed.ContainsKey(wingetId);
         }
+
+        /// <summary>Список получен: в нём есть хоть одна запись.</summary>
+        internal bool IsLoaded => _installed.Count > 0;
+
+        /// <summary>
+        /// То же, но длинный идентификатор, который winget обрезал многоточием, сравнивается по
+        /// началу. Два похожих пакета так не различить, поэтому для отметок каталога не годится.
+        /// </summary>
+        internal bool MayBeInstalled(string wingetId) =>
+            IsInstalled(wingetId) ||
+            _installed.Keys.Any(k => k.EndsWith('…') && AvailableUpdates.SameId(k, wingetId));
 
         public string GetInstalledVersion(string wingetId)
         {
