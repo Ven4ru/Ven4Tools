@@ -7,8 +7,8 @@
       "date": "2026-12-01",
       "addedApps": [],
       "removedApps": [],
-      "message": "AIMP снова устанавливается: прежняя ссылка перестала работать, указана сборка 5.40.2731 с новым хешем. Обновлены версии и размеры девяти программ с «вечными» ссылками: Firefox 161.0, Google Chrome 159.0.8140.0, XnView MP 1.12.3, Visual Studio Code 1.148.0, Docker Desktop 4.100.1, Postman 12.38.6, GitHub Desktop 3.7.1, Telegram 7.4.7, Element 1.12.36. Набор приложений не изменился.",
-      "messageEn": "AIMP installs again: the previous link stopped working, build 5.40.2731 with a new hash is used. Updated the versions and sizes of nine apps with evergreen links: Firefox 161.0, Google Chrome 159.0.8140.0, XnView MP 1.12.3, Visual Studio Code 1.148.0, Docker Desktop 4.100.1, Postman 12.38.6, GitHub Desktop 3.7.1, Telegram 7.4.7, Element 1.12.36. The set of apps did not change."
+      "message": "AIMP снова устанавливается: прежняя ссылка перестала работать, указана сборка 5.40.2731 с новым хешем. Ven4Control обновлён до 0.7.0. Обновлены версии и размеры девяти программ с «вечными» ссылками: Firefox 161.0, Google Chrome 159.0.8140.0, XnView MP 1.12.3, Visual Studio Code 1.148.0, Docker Desktop 4.100.1, Postman 12.38.6, GitHub Desktop 3.7.1, Telegram 7.4.7, Element 1.12.36. Набор приложений не изменился.",
+      "messageEn": "AIMP installs again: the previous link stopped working, build 5.40.2731 with a new hash is used. Ven4Control updated to 0.7.0. Updated the versions and sizes of nine apps with evergreen links: Firefox 161.0, Google Chrome 159.0.8140.0, XnView MP 1.12.3, Visual Studio Code 1.148.0, Docker Desktop 4.100.1, Postman 12.38.6, GitHub Desktop 3.7.1, Telegram 7.4.7, Element 1.12.36. The set of apps did not change."
     },
     {
       "version": 32,
@@ -1628,14 +1628,14 @@
       "name": "Ven4Control",
       "category": "Системные",
       "wingetId": "",
-      "downloadUrl": "https://github.com/Ven4ru/Ven4Control/releases/download/v0.6.0-beta/Ven4Control.Setup-0.6.0.exe",
-      "version": "0.6.0",
-      "size": "65.9 MB",
+      "downloadUrl": "https://github.com/Ven4ru/Ven4Control/releases/download/v0.7.0-beta/Ven4Control.Setup-0.7.0.exe",
+      "version": "0.7.0",
+      "size": "65.5 MB",
       "iconUrl": "https://www.google.com/s2/favicons?domain=github.com&sz=64",
       "description": "Управление OpenWrt-роутерами, Ubuntu-серверами и Windows-машинами из одного окна: SSH-терминал, файлы по SFTP, журналы, сервисы, температура и RDP внутри SSH-туннеля.",
       "descriptionEn": "Manage OpenWrt routers, Ubuntu servers, and Windows machines from one window: SSH terminal, files over SFTP, logs, services, temperature, and RDP inside an SSH tunnel.",
       "profile": "extended",
-      "sha256": "9f128646c166bf0b54b62dc44b9254c0e81573750b24c5e35b0f91076fbecf20",
+      "sha256": "d61e3b6ac4d249acbb8826cbef1c205d67d92486b9969688be75ee83c9ca86c9",
       "chocoId": "",
       "silentArgs": "/S"
     },
