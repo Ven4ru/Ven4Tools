@@ -51,6 +51,7 @@ namespace Ven4Tools.ViewModels
             int updates = _allApps.Count(a => a.HasUpdate);
             int unknown = _allApps.Count(a => a.IsUnknownSource);
             StatsText = $"Всего: {total}  |  Обновлений: {updates}  |  Неизвестных: {unknown}";
+            if (total > 0) UpdateBackgroundService.ReportAvailableCount(updates);
         }
 
         private async Task RunRefreshAsync()

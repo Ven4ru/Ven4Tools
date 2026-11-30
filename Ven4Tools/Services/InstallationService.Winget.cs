@@ -124,11 +124,14 @@ namespace Ven4Tools.Services
         internal static readonly TimeSpan WingetIdleLimit = TimeSpan.FromMinutes(15);
         internal static readonly TimeSpan WingetHardLimit = TimeSpan.FromMinutes(90);
         private static readonly TimeSpan WingetSampleInterval = TimeSpan.FromSeconds(30);
+        // Меньше 4 КБ/с за замер — строки хода winget, а не загрузка и не установка.
+        internal const long WingetIoNoise = 128 * 1024;
 
         /// <returns>null — winget завершился сам; иначе причина, по которой он прерван.</returns>
         private static async Task<string?> WaitForWingetAsync(Process process, CancellationToken token)
         {
-            var detector = new InstallStallDetector(DateTime.UtcNow, WingetIdleLimit, WingetHardLimit);
+            var detector = new InstallStallDetector(DateTime.UtcNow, WingetIdleLimit, WingetHardLimit, WingetIoNoise);
+            var loop = new DownloadLoopDetector();
             string downloads = Path.Combine(Path.GetTempPath(), "WinGet");
             var nextSample = DateTime.UtcNow;
             while (!process.HasExited)
@@ -143,8 +146,9 @@ namespace Ven4Tools.Services
                 if (DateTime.UtcNow >= nextSample)
                 {
                     nextSample = DateTime.UtcNow + WingetSampleInterval;
-                    long activity = await Task.Run(() => ProcessActivityProbe.Sample(process.Id, downloads));
-                    string? reason = detector.Observe(DateTime.UtcNow, activity);
+                    var (io, sizes) = await Task.Run(() =>
+                        (ProcessActivityProbe.Sample(process.Id, null), ProcessActivityProbe.FolderSizes(downloads)));
+                    string? reason = loop.Observe(sizes) ?? detector.Observe(DateTime.UtcNow, io, sizes.Values.Sum());
                     if (reason != null && !process.HasExited)
                     {
                         try { process.Kill(entireProcessTree: true); } catch { }

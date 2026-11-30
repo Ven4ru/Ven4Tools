@@ -176,7 +176,7 @@ namespace Ven4Tools
                 // доступный только текущему пользователю, служит безопасным каналом
                 // запроса штатного закрытия между разными уровнями целостности.
                 _clientControlServer = new ClientControlServer(() =>
-                    Dispatcher.BeginInvoke(new Action(main.Close)));
+                    Dispatcher.BeginInvoke(new Action(main.CloseByLauncher)));
                 _clientControlServer.Start();
 
                 // Фоновые уведомления об обновлениях/новых приложениях — после показа
@@ -406,6 +406,15 @@ namespace Ven4Tools
         private static async System.Threading.Tasks.Task<UnattendedReport> RunUpdateAppsAsync()
         {
             var report = new UnattendedReport { StartedUtc = DateTime.UtcNow.ToString("o") };
+            // Те же запреты, что у фоновой проверки (UpdateBackgroundService).
+            if (OfflineService.IsOffline || ProfileService.Current.ParanoidMode)
+            {
+                report.ExitCode = UnattendedExitCode.NothingToInstall;
+                report.Message = "включён офлайн или параноидальный режим — обновления не проверялись";
+                report.FinishedUtc = DateTime.UtcNow.ToString("o");
+                AppLogger.Write($"🤖 Обновление программ по заданию: {report.Message}");
+                return report;
+            }
             var result = await AutoUpdateService.RunAsync(
                 ProfileService.Current.AutoUpdateExcluded, AppLogger.Write, CancellationToken.None);
 

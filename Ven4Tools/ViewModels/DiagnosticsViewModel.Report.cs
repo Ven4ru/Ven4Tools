@@ -21,6 +21,7 @@ namespace Ven4Tools.ViewModels
             SetHealthBadgeBrush("TextSecondary");
             _lastRunHadCritical = false;
             _lastRunHadWarning = false;
+            _lastRunIncomplete = false;
             _lastRunFindings.Clear();
             HealthFindingsText = "";
             ShowPlaceholders = false;
@@ -32,6 +33,12 @@ namespace Ven4Tools.ViewModels
                 await RunWindowsUpdateCheckAsync();
                 await RunHardwareEventsCheckAsync();
                 await RefreshDiskHealthForBadgeAsync();
+                await RefreshMemoryTestResultAsync();
+                if (MemoryTestHasErrors)
+                {
+                    _lastRunHadCritical = true;
+                    _lastRunFindings.Add("🔴 «Проверка оперативной памяти»: найдены ошибки");
+                }
 
                 if (_lastRunHadCritical)
                 {
@@ -43,11 +50,18 @@ namespace Ven4Tools.ViewModels
                     HealthBadgeText = "🟡 Есть на что посмотреть";
                     SetHealthBadgeBrush("StatusWarning");
                 }
+                else if (_lastRunIncomplete)
+                {
+                    HealthBadgeText = "⚪ Проверено не полностью";
+                    SetHealthBadgeBrush("TextSecondary");
+                }
                 else
                 {
                     HealthBadgeText = "🟢 Всё в порядке";
                     SetHealthBadgeBrush("StatusSuccess");
                 }
+                if (_lastRunIncomplete)
+                    _lastRunFindings.Add("⚪ Часть проверок не выполнена — подробности в разделах и в журнале");
                 HealthFindingsText = string.Join("\n", _lastRunFindings);
                 LastRunText = $"Последний запуск: {DateTime.Now:g}";
                 AppLogger.Write("🔍 Диагностика ПК выполнена");

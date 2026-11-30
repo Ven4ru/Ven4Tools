@@ -187,8 +187,12 @@ namespace Ven4Tools.Services
                 if (record.Registry.Count == 0 && record.Services.Count == 0) return true;
 
                 all[tweakId] = record;
-                Save(all);
-                return true;
+                // Не записалось (диск полон, файл занят) — твик без «Вернуть» не применяем.
+                if (Save(all)) return true;
+                AppLogger.Write($"⚠️ {Section}: «{tweakId}» не применён — запись для возврата не сохранилась.");
+                all.Remove(tweakId);
+                _owners?.Reconcile(OwnerPrefix, all.Keys.Select(Owner));
+                return false;
             }
         }
 
@@ -310,15 +314,17 @@ namespace Ven4Tools.Services
             }
         }
 
-        private void Save(Dictionary<string, UndoRecord> all)
+        private bool Save(Dictionary<string, UndoRecord> all)
         {
             try
             {
                 FileHelper.WriteAllTextAtomic(_path, JsonSerializer.Serialize(all, new JsonSerializerOptions { WriteIndented = true }));
+                return true;
             }
             catch (Exception ex)
             {
                 AppLogger.Write($"[Очистка] Записи отката не сохранены: {ex.Message}");
+                return false;
             }
         }
 

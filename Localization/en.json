@@ -1532,6 +1532,10 @@
     "t": "[InstallationService] ⚠ Redirect to an insecure host: {0}"
   },
   {
+    "s": "[InstalledAppsService] Имя пакета {0}: {1}",
+    "t": "[InstalledAppsService] Name of package {0}: {1}"
+  },
+  {
     "s": "[InstalledAppsService] Получение списка установленных приложений (winget list): {0}",
     "t": "[InstalledAppsService] Getting the list of installed apps (winget list): {0}"
   },
@@ -3108,6 +3112,10 @@
     "t": "Startup"
   },
   {
+    "s": "Автозагрузка списка отключена (офлайн-режим). Нажмите «Обновить список».",
+    "t": "Auto-loading of the list is off (offline mode). Click “Refresh list”."
+  },
+  {
     "s": "Автозагрузка списка отключена (параноидальный режим). Нажмите «Обновить список».",
     "t": "Auto-loading of the list is off (paranoid mode). Click “Refresh list”."
   },
@@ -3130,6 +3138,10 @@
   {
     "s": "Автообновление программ",
     "t": "App auto-update"
+  },
+  {
+    "s": "Автопроверка отключена (офлайн-режим). Нажмите «Проверить обновления» вручную.",
+    "t": "Auto-check is off (offline mode). Click “Check for updates” manually."
   },
   {
     "s": "Автопроверка отключена (параноидальный режим). Нажмите «Проверить обновления» вручную.",
@@ -3876,6 +3888,10 @@
     "t": "Enabled"
   },
   {
+    "s": "Включён офлайн-режим: загрузка из интернета недоступна.\nВыключите его в «Настройки» → «Офлайн и приватность».",
+    "t": "Offline mode is on: downloading from the internet is unavailable.\nTurn it off in “Settings” → “Offline and privacy”."
+  },
+  {
     "s": "Внешний IP",
     "t": "External IP"
   },
@@ -4158,6 +4174,10 @@
   {
     "s": "Выбранные патчи больше не предлагаются сервером обновлений — попробуйте обновить список.",
     "t": "The selected updates are no longer offered by the update server — try refreshing the list."
+  },
+  {
+    "s": "Выбранные программы сейчас недоступны: {0}",
+    "t": "The selected apps are unavailable right now: {0}"
   },
   {
     "s": "Выбрано приложений: {0}",
@@ -7176,6 +7196,10 @@
     "t": "Update"
   },
   {
+    "s": "Обновить все приложения через winget?\n\nОбновятся и те, что пропущены (\uD83D\uDD15) или исключены из автообновления. Это может занять продолжительное время.",
+    "t": "Update all apps via winget?\n\nApps that are skipped (\uD83D\uDD15) or excluded from auto-update will be updated too. This may take a long time."
+  },
+  {
     "s": "Обновить все приложения через winget?\n\nЭто может занять продолжительное время.",
     "t": "Update all apps via winget?\n\nThis may take a long time."
   },
@@ -7956,6 +7980,14 @@
     "t": "Ven4Tools offline kit\r\n=====================\r\n\r\nApps in the kit: {0}.\r\n\r\nHow to install on another computer:\r\n  1. Open {1} from this USB drive.\r\n  2. Allow it to run as administrator.\r\n  3. Ven4Tools will select the kit's apps and start installing.\r\n\r\nNo internet needed: the installers are in the Ven4ToolsCache folder and are\r\nverified against the catalog checksum before launch. The client runs straight\r\nfrom the USB drive and does not change settings on the computer.\r\n"
   },
   {
+    "s": "Офлайн-режим",
+    "t": "Offline mode"
+  },
+  {
+    "s": "Офлайн-режим: установщика нет в кэше, переустановить нечем.",
+    "t": "Offline mode: the installer is not cached, so the app cannot be reinstalled."
+  },
+  {
     "s": "Оцените эту версию:",
     "t": "Rate this version:"
   },
@@ -8086,6 +8118,10 @@
   {
     "s": "Ошибка обновления предупреждений теста диска",
     "t": "Error updating disk test warnings"
+  },
+  {
+    "s": "Ошибка обновления статуса установленных",
+    "t": "Error updating installed app status"
   },
   {
     "s": "Ошибка повторной установки",
@@ -11392,6 +11428,10 @@
     "t": "Notify only"
   },
   {
+    "s": "Только что установлено. Обновите каталог, чтобы программа определилась.",
+    "t": "Just installed. Refresh the catalog so the app is detected."
+  },
+  {
     "s": "Том {0} недоступен.",
     "t": "Volume {0} is unavailable."
   },
@@ -12624,6 +12664,10 @@
     "t": "enabled or in evaluation mode"
   },
   {
+    "s": "включён офлайн или параноидальный режим — обновления не проверялись",
+    "t": "offline or paranoid mode is on — updates were not checked"
+  },
+  {
     "s": "восстановление файлов клиента",
     "t": "repairing client files"
   },
@@ -12746,6 +12790,10 @@
   {
     "s": "загрузка или установка",
     "t": "download or installation"
+  },
+  {
+    "s": "загрузка начиналась заново, раз: {0}",
+    "t": "download restarted from the beginning, times: {0}"
   },
   {
     "s": "записи установки нет",
@@ -13436,6 +13484,10 @@
     "t": "ahead"
   },
   {
+    "s": "ставит только последнюю версию",
+    "t": "installs only the latest version"
+  },
+  {
     "s": "стоят (тихий режим)",
     "t": "stopped (silent mode)"
   },
@@ -13866,6 +13918,10 @@
   {
     "s": "⏭ Winget: у «{0}» нет ID пакета winget — источник пропущен",
     "t": "⏭ Winget: “{0}” has no winget package ID — source skipped"
+  },
+  {
+    "s": "⏭ {0}: выбрана версия {1}, этот источник ставит только последнюю — пропущен",
+    "t": "⏭ {0}: version {1} selected, this source installs only the latest — skipped"
   },
   {
     "s": "⏱️ Choco: установка «{0}» превысила таймаут {1} мин — прервана",
@@ -14320,6 +14376,10 @@
     "t": "⚠ Import not done: winget did not run (reason — see the log above)"
   },
   {
+    "s": "⚠ Кэш очищен не полностью: часть файлов занята или папка не принадлежит Ven4Tools",
+    "t": "⚠ Cache not fully cleared: some files are in use or the folder does not belong to Ven4Tools"
+  },
+  {
     "s": "⚠ Не удалено",
     "t": "⚠ Not uninstalled"
   },
@@ -14418,6 +14478,10 @@
   {
     "s": "⚠️ {0} удалён, {1} не установлен — установка не завершилась. Установщик сохранён, доступна кнопка «Установить».",
     "t": "⚠️ {0} uninstalled, {1} not installed — the installation did not finish. The installer is kept; the “Install” button is available."
+  },
+  {
+    "s": "⚠️ {0}: «{1}» не применён — запись для возврата не сохранилась.",
+    "t": "⚠️ {0}: “{1}” was not applied — the revert record could not be saved."
   },
   {
     "s": "⚠️ {0}: отложенный файл отката не переименован — {1}",
@@ -14906,6 +14970,14 @@
   {
     "s": "⚡ Режим Turbo Boost: {0}",
     "t": "⚡ Turbo Boost mode: {0}"
+  },
+  {
+    "s": "⚪ Проверено не полностью",
+    "t": "⚪ Not fully checked"
+  },
+  {
+    "s": "⚪ Часть проверок не выполнена — подробности в разделах и в журнале",
+    "t": "⚪ Some checks were not completed — see the sections and the log for details"
   },
   {
     "s": "⛔ В папке найденного клиента есть посторонние файлы — путь не принят: {0}",
@@ -15450,6 +15522,10 @@
   {
     "s": "❌ winget не найден — источник Winget пропущен ({0})",
     "t": "❌ winget not found — Winget source skipped ({0})"
+  },
+  {
+    "s": "❌ winget не ответил — список установленных не получен",
+    "t": "❌ winget did not respond — could not get the list of installed apps"
   },
   {
     "s": "❌ {0} Настройка не сохранена.",
@@ -17144,12 +17220,20 @@
     "t": "\uD83D\uDD34 “Disks”: disks with a Windows warning — {0}"
   },
   {
+    "s": "\uD83D\uDD34 «Диски»: неисправных — {0}",
+    "t": "\uD83D\uDD34 “Disks”: faulty — {0}"
+  },
+  {
     "s": "\uD83D\uDD34 «Здоровье дисков»: пора делать копию данных, дисков — {0}",
     "t": "\uD83D\uDD34 “Disk health”: time to back up your data, disks — {0}"
   },
   {
     "s": "\uD83D\uDD34 «История перезагрузок и сбоев»: синих экранов — {0}",
     "t": "\uD83D\uDD34 “Restart and crash history”: blue screens — {0}"
+  },
+  {
+    "s": "\uD83D\uDD34 «Проверка оперативной памяти»: найдены ошибки",
+    "t": "\uD83D\uDD34 “Memory test”: errors found"
   },
   {
     "s": "\uD83D\uDD34 Критично — есть находки, требующие внимания",
@@ -17370,6 +17454,14 @@
   {
     "s": "\uD83D\uDEE1️ Создаю точку восстановления...",
     "t": "\uD83D\uDEE1️ Creating a restore point..."
+  },
+  {
+    "s": "\uD83D\uDFE1 «Аппаратные и драйверные события»: {0}",
+    "t": "\uD83D\uDFE1 “Hardware and driver events”: {0}"
+  },
+  {
+    "s": "\uD83D\uDFE1 «Диски»: с предупреждением Windows — {0}",
+    "t": "\uD83D\uDFE1 “Disks”: with a Windows warning — {0}"
   },
   {
     "s": "\uD83D\uDFE1 «Здоровье дисков»: стоит понаблюдать, дисков — {0}",

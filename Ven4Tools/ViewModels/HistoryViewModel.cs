@@ -148,34 +148,27 @@ namespace Ven4Tools.ViewModels
             // семафор общий с каталогом и Windows Update.
             if (Views.UiGuards.WarnIfInstallBusy()) return;
 
-            var catalog = CatalogLoaderService.State.Catalog;
-            var catalogApp = catalog?.Apps.FirstOrDefault(a => a.Id == entry.AppId);
-            if (catalogApp == null)
+            var appInfo = InstallableApps.Find(entry.AppId);
+            if (appInfo == null)
             {
                 MessageBox.Show($"Приложение «{entry.AppName}» не найдено в текущем каталоге.",
                     "Не найдено", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
-            var appInfo = new AppInfo
+            IsReinstalling = true;
+            string? blocked = null;
+            try { blocked = await InstallableApps.BlockedReasonAsync(appInfo); }
+            catch (Exception ex) { AppLogger.Write(ex, "HistoryViewModel.Availability"); }
+            finally { IsReinstalling = false; }
+            if (blocked != null)
             {
-                Id            = catalogApp.Id,
-                DisplayName   = catalogApp.Name,
-                // Категория нужна не для вида: по ней SourceOrderService выбирает
-                // пользовательский порядок источников. «Другое» здесь его игнорировало.
-                Category      = AppCategoryHelper.Parse(catalogApp.Category),
-                AlternativeId = catalogApp.WingetId,
-                InstallerUrls = !string.IsNullOrEmpty(catalogApp.DownloadUrl)
-                    ? new List<string> { catalogApp.DownloadUrl }
-                    : new(),
-                ChocoId = catalogApp.ChocoId,
-                // SHA256 обязателен для установки по прямой ссылке при переустановке.
-                Sha256 = catalogApp.Sha256
-            };
-            // Переопределение тихого флага (напр. AutoHotkey v2: "/silent" вместо "/S") —
-            // без этого переустановка теряет override и падает на дефолтном "/S".
-            if (!string.IsNullOrEmpty(catalogApp.SilentArgs))
-                appInfo.SilentArgs = catalogApp.SilentArgs;
+                AppLogger.Write($"⚠ {entry.AppName}: {blocked}");
+                MessageBox.Show($"«{entry.AppName}»: {blocked}", "Недоступно", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            // Пока шла проверка, могла начаться другая установка.
+            if (Views.UiGuards.WarnIfInstallBusy()) return;
 
             AppLogger.Write($"🔄 Переустановка: {entry.AppName}...");
 
@@ -202,7 +195,7 @@ namespace Ven4Tools.ViewModels
                     Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\", null, Views.UiGuards.ConfirmPackageManagerInstallAsync);
 
                 AppLogger.Write(result.Success
-                    ? $"✅ {entry.AppName} переустановлен"
+                    ? $"✅ {entry.AppName}: {result.Message}"
                     : $"❌ {entry.AppName}: {result.Message}");
             }
             catch (OperationCanceledException)

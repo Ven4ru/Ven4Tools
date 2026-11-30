@@ -211,7 +211,11 @@ namespace Ven4Tools.Services
             appProgress.Outcome = outcome;
             appProgress.RebootRequired = success && reboot;
             appProgress.IsIndeterminate = false;
-            if (success) appProgress.Percentage = 100;
+            if (success)
+            {
+                appProgress.Percentage = 100;
+                InstalledAppsChanges.Bump();
+            }
             appProgress.Phase = success ? InstallPhase.Done : InstallPhase.Error;
             progress.Report(appProgress);
             Log(logLine);
@@ -225,6 +229,9 @@ namespace Ven4Tools.Services
                 || (outcome == InstallOutcome.NotYetDetermined && exitCodeSuccess);
             if (trackHistory && ProfileService.Current.SaveInstallHistory)
                 await InstallHistoryService.Instance.TrackAsync(app.Id, app.DisplayName, source, app.CategoryString);
+            // Фильтр «Неудачные» в «Истории» был всегда пуст: неудачи туда не писались.
+            else if (!success && ProfileService.Current.SaveInstallHistory)
+                await InstallHistoryService.Instance.TrackAsync(app.Id, app.DisplayName, source, app.CategoryString, success: false);
 
             return (success, message, appProgress);
         }

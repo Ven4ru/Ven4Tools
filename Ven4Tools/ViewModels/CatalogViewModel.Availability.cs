@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -24,10 +25,22 @@ namespace Ven4Tools.ViewModels
         // (ровно это ловит AuditFixesCatalogFlowTests.Полный_Проход_Каталог).
         private async Task RefreshAvailabilityAsync()
         {
-            // Оригинальный RefreshAvailability_Click начинался с этого guard'а — без
-            // него InitialLoadAvailabilityAsync и OnSourceOrderChanged могли запустить
-            // проверку параллельно и затоптать друг другу _isCheckingAvailability.
-            if (_isCheckingAvailability) return;
+            // Две проверки сразу затоптали бы друг другу _isCheckingAvailability. Но и молча
+            // выйти нельзя: «Обновить каталог» во время проверки пересоздаёт строки, и новые
+            // навсегда оставались в «⏳ Проверка доступности...». Запоминаем и повторяем.
+            if (_isCheckingAvailability) { _availabilityRerun = true; return; }
+            do
+            {
+                _availabilityRerun = false;
+                await RefreshAvailabilityOnceAsync();
+            }
+            while (_availabilityRerun);
+        }
+
+        private bool _availabilityRerun;
+
+        private async Task RefreshAvailabilityOnceAsync()
+        {
             _isCheckingAvailability = true;
             // CommandManager.RequerySuggested (см. RelayCommand) перепроверяет CanExecute
             // только на стандартные UI-события (фокус, клавиатура/мышь) — простая смена
@@ -122,8 +135,14 @@ namespace Ven4Tools.ViewModels
             finally { sem.Release(); }
         }
 
+        // Версии, выбранные до «Обновить каталог»: строки пересоздаются, выбор возвращается,
+        // когда для новой строки загрузится список версий.
+        private readonly Dictionary<string, string> _pinnedVersions = new(StringComparer.OrdinalIgnoreCase);
+
         private async Task<bool> FetchVersionsForRowAsync(AppRowViewModel row)
         {
+            // В этих режимах проверка доступности в сеть не ходит — список версий тоже не должен.
+            if (OfflineService.IsOffline || ProfileService.Current.ParanoidMode) return false;
             if (string.IsNullOrEmpty(row.App.AlternativeId)) return false;
             var versions = await WingetVersionsService.FetchVersionsAsync(row.App.AlternativeId);
             if (versions.Count == 0) return false;
@@ -132,7 +151,8 @@ namespace Ven4Tools.ViewModels
                 row.VersionOptions.Clear();
                 row.VersionOptions.Add("Последняя");
                 foreach (var v in versions) row.VersionOptions.Add(v);
-                row.SelectedVersionOption = "Последняя";
+                row.SelectedVersionOption = _pinnedVersions.Remove(row.AppId, out string? pinned) && versions.Contains(pinned)
+                    ? pinned : "Последняя";
                 row.IsVersionComboEnabled = true;
             });
             return true;
@@ -157,8 +177,20 @@ namespace Ven4Tools.ViewModels
             Log($"✅ Версии загружены для {results.Count(ok => ok)} приложений");
         }
 
+        private int _installedChangesSeen;
+
+        /// <summary>Пересчитать статус строк, если с прошлого раза что-то ставили или удаляли.</summary>
+        public void RefreshInstalledIfChanged()
+        {
+            if (_installedChangesSeen == InstalledAppsChanges.Version || !IsInitialLoadDone || IsInstalling) return;
+            _ = UpdateInstalledStatusAsync().ContinueWith(
+                t => AppLogger.Write(t.Exception!, "Ошибка обновления статуса установленных"),
+                TaskContinuationOptions.OnlyOnFaulted);
+        }
+
         private async Task UpdateInstalledStatusAsync()
         {
+            _installedChangesSeen = InstalledAppsChanges.Version;
             await _installedAppsService.RefreshAsync();
             AppLaunchResolver.InvalidateCache();
             // Первый TryResolve после InvalidateCache перестраивает весь индекс (реестр +
@@ -196,6 +228,10 @@ namespace Ven4Tools.ViewModels
                 string wingetId = !string.IsNullOrEmpty(row.App.AlternativeId) ? row.App.AlternativeId! : row.AppId;
                 bool isInstalled = _installedAppsService.IsInstalled(wingetId);
                 row.IsInstalled = isInstalled;
+                // «Только что установлено» держится, пока программу видит winget; у записей без
+                // пакета winget проверить нечем, там отметка живёт до удаления из карточки.
+                if (!isInstalled && row.JustInstalled && !string.IsNullOrEmpty(row.App.AlternativeId) && !IsInstalling)
+                    row.JustInstalled = false;
 
                 if (isInstalled)
                 {
@@ -269,6 +305,7 @@ namespace Ven4Tools.ViewModels
             var cardVm = new AppCardViewModel(row, Views.UiGuards.ConfirmPackageManagerInstallAsync, SelectedInstallDrive);
             var window = new Views.AppCardWindow(cardVm) { Owner = owner };
             window.ShowDialog();
+            if (cardVm.Changed) RefreshInstalledIfChanged();
         }
     }
 }

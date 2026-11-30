@@ -84,7 +84,12 @@ namespace Ven4Tools.Views.Tabs
                     _lastSourceOrderVersion = SourceOrderService.Version;
                 }, "CatalogTab.LoadAsync");
             }
-            else if (_lastSourceOrderVersion != SourceOrderService.Version)
+            else
+            {
+                // Ставили или удаляли из другого раздела — строки каталога об этом не знают.
+                _viewModel.RefreshInstalledIfChanged();
+            }
+            if (_viewModel.IsInitialLoadDone && _lastSourceOrderVersion != SourceOrderService.Version)
             {
                 // Порядок источников меняли, пока вкладка была выгружена — запускаем
                 // обещанную перепроверку доступности сейчас, при открытии вкладки.

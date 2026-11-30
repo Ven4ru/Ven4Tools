@@ -329,6 +329,7 @@ namespace Ven4Tools.ViewModels
             {
                 if (SetField(ref _justInstalled, value))
                 {
+                    OnPropertyChanged();
                     OnPropertyChanged(nameof(RowBrush));
                     OnPropertyChanged(nameof(IsSelectable));
                     OnPropertyChanged(nameof(SelectLabel));

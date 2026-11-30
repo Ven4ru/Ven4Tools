@@ -33,6 +33,17 @@ namespace Ven4Tools.Views
         /// Если установка сейчас занята — показывает предупреждение и возвращает true
         /// (вызывающему коду следует прервать операцию: <c>if (UiGuards.WarnIfInstallBusy()) return;</c>).
         /// </summary>
+        /// <summary>Офлайн-режим: показывает сообщение и возвращает true — операцию нужно прервать.</summary>
+        public static bool WarnIfOffline()
+        {
+            if (!OfflineService.IsOffline) return false;
+
+            MessageBox.Show(
+                "Включён офлайн-режим: загрузка из интернета недоступна.\nВыключите его в «Настройки» → «Офлайн и приватность».",
+                "Офлайн-режим", MessageBoxButton.OK, MessageBoxImage.Information);
+            return true;
+        }
+
         public static bool WarnIfInstallBusy()
         {
             if (!InstallationService.IsBusy) return false;

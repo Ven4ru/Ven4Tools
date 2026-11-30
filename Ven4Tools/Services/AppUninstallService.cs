@@ -75,6 +75,7 @@ namespace Ven4Tools.Services
                 result = UninstallResult.Success;
             }
 
+            if (result.Ok) InstalledAppsChanges.Bump();
             int killed = KillTempUninstallers(startedUtc);
             if (killed > 0)
                 AppLogger.Write($"[AppUninstallService] Закрыто зависших копий деинсталлятора после «{displayName}»: {killed}");

@@ -21,6 +21,7 @@ namespace Ven4Tools.ViewModels
             try
             {
                 string rawOutput;
+                bool wingetFailed = false;
                 Task? preload;
                 lock (_preloadLock) { preload = _preloadTask; }
                 if (preload != null)
@@ -42,16 +43,19 @@ namespace Ven4Tools.ViewModels
                 else
                 {
                     LoadingMessage = "⏳ Получение списка установленных приложений...";
-                    var (_, output) = await WingetRunner.RunAsync(
+                    var (code, output) = await WingetRunner.RunAsync(
                         $"list {WingetArgs.NonInteractiveLine}");
                     rawOutput = output;
+                    wingetFailed = code == -1;
                 }
 
                 _allApps = ParseWingetList(rawOutput);
                 ApplyFilter();
                 // Сообщение пустого состояния возвращаем к обычному: предыдущая попытка
                 // могла оставить в нём текст ошибки.
-                EmptyMessage = EmptyMessageDefault;
+                EmptyMessage = wingetFailed && _allApps.Count == 0
+                    ? "❌ winget не ответил — список установленных не получен"
+                    : EmptyMessageDefault;
                 ShowState(_allApps.Count == 0 ? "empty" : "list");
                 RecomputeStats();
             }

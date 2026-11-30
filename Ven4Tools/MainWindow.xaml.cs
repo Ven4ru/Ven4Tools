@@ -70,7 +70,8 @@ namespace Ven4Tools
             FitToWorkArea();
             // Три числа, как пишутся версии релизов: «6.5.1», а не «6.5.1.0».
             txtSidebarVersion.Text = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "—";
-            MotionService.Enabled = Environment.GetEnvironmentVariable("VEN4TOOLS_REDUCE_MOTION") != "1";
+            MotionService.Enabled = Environment.GetEnvironmentVariable("VEN4TOOLS_REDUCE_MOTION") != "1"
+                                    && !ProfileService.Current.ReduceMotion;
             Loaded += (_, _) => MotionService.FadeIn(this);
 
             // Контроллеры создаются до проверки прав: окно уже показано, а XAML-события
@@ -78,7 +79,8 @@ namespace Ven4Tools
             _globalLog = new GlobalLogController(lstGlobalLog);
             _mascot    = new MascotController(imgMascot);
             _pins      = new PinsStripController(pnlPins, wrapPins, this,
-                             () => _catalogTab?.SelectedInstallDrive ?? "C:\\");
+                             () => _catalogTab?.SelectedInstallDrive
+                                   ?? System.IO.Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\");
             // Именованный обработчик — отписываемся в OnClosed. Источник изменения —
             // либо сама полоса (снятие пина), либо кнопка 📌 в открытой карточке
             // приложения (AppCardViewModel.TogglePinCommand) — у карточки нет прямой
@@ -508,6 +510,17 @@ namespace Ven4Tools
             Show();
             WindowState = WindowState.Normal;
             Activate();
+        }
+
+        /// <summary>
+        /// Лаунчер просит закрыть клиент (обновление, перенос, починка). Обычное закрытие при
+        /// «Сворачивать в трей» только прячет окно, и согласие человека срывалось по таймауту.
+        /// Об идущей установке спрашивает сам выход.
+        /// </summary>
+        internal void CloseByLauncher()
+        {
+            if (ProfileService.Current.MinimizeToTray && _tray.IsAvailable) ForceExit();
+            else Close();
         }
 
         private void ForceExit()

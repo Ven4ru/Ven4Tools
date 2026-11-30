@@ -45,6 +45,17 @@ public sealed class AppRowInstallBlockedTests
     }
 
     [Fact]
+    public void ТолькоЧтоУстановлено_КарточкаНеПредлагаетСтавитьСнова()
+    {
+        var row = Row(AppRowViewModel.RowAvailability.Available);
+        row.JustInstalled = true;
+        var card = Card(row);
+
+        Assert.False(card.InstallCommand.CanExecute(null));
+        Assert.NotEqual("", card.InstallBlockedReason);
+    }
+
+    [Fact]
     public void ОткрытаяКарточка_УзнаётОСменеДоступности()
     {
         var row = Row(AppRowViewModel.RowAvailability.Checking);

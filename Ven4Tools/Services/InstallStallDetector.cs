@@ -20,28 +20,38 @@ namespace Ven4Tools.Services
         public TimeSpan HardLimit { get; }
 
         private readonly DateTime _startedUtc;
+        private readonly long _ioNoise;
         private DateTime _lastChangeUtc;
-        private long? _lastValue;
+        private long? _lastIo;
+        private long _lastFolder;
 
-        public InstallStallDetector(DateTime startedUtc, TimeSpan idleLimit, TimeSpan hardLimit)
+        /// <param name="ioNoise">
+        /// Сколько байт ввода-вывода между замерами ещё не считается работой. Строки хода,
+        /// которые программа печатает в перенаправленный вывод, — тоже ввод-вывод: без порога
+        /// застывшая загрузка, рисующая один и тот же ход, выглядела бы живой.
+        /// </param>
+        public InstallStallDetector(DateTime startedUtc, TimeSpan idleLimit, TimeSpan hardLimit, long ioNoise = 0)
         {
             _startedUtc = startedUtc;
             _lastChangeUtc = startedUtc;
+            _ioNoise = ioNoise;
             IdleLimit = idleLimit;
             HardLimit = hardLimit;
         }
 
         /// <summary>
-        /// Принимает очередной замер активности (сумма байтов ввода-вывода дерева процессов,
-        /// размер папки загрузки и т. п.). Возвращает причину остановки или null, если ждать дальше.
+        /// Принимает очередной замер: байты ввода-вывода дерева процессов и, отдельно, размер
+        /// папки загрузки (его изменение — всегда работа, порог шума на него не действует).
+        /// Возвращает причину остановки или null, если ждать дальше.
         /// </summary>
-        public string? Observe(DateTime nowUtc, long activity)
+        public string? Observe(DateTime nowUtc, long io, long folder = 0)
         {
-            if (_lastValue != activity)
-            {
-                _lastValue = activity;
+            if (_lastIo is not { } lastIo || Math.Abs(io - lastIo) > _ioNoise || folder != _lastFolder)
                 _lastChangeUtc = nowUtc;
-            }
+            // Сравнение с прошлым замером, а не с последним значимым: иначе мелкий шум
+            // копился бы и рано или поздно превышал порог.
+            _lastIo = io;
+            _lastFolder = folder;
             if (nowUtc - _startedUtc >= HardLimit)
                 return $"установка идёт дольше {(int)HardLimit.TotalMinutes} мин";
             if (nowUtc - _lastChangeUtc >= IdleLimit)

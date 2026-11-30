@@ -17,10 +17,10 @@ namespace Ven4Tools.ViewModels
             // Общий семафор с каталогом/историей/Windows Update — иначе winget
             // upgrade --all может пойти параллельно с установкой из другой вкладки
             // (конфликт msiexec, ошибка 1618).
-            if (Views.UiGuards.WarnIfInstallBusy()) return;
+            if (Views.UiGuards.WarnIfInstallBusy() || Views.UiGuards.WarnIfOffline()) return;
 
             var res = MessageBox.Show(
-                "Обновить все приложения через winget?\n\nЭто может занять продолжительное время.",
+                "Обновить все приложения через winget?\n\nОбновятся и те, что пропущены (🔕) или исключены из автообновления. Это может занять продолжительное время.",
                 "Обновить всё", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (res != MessageBoxResult.Yes) return;
 
@@ -55,6 +55,7 @@ namespace Ven4Tools.ViewModels
             finally
             {
                 InstallationService.InstallSemaphore.Release();
+                InstalledAppsChanges.Bump();
                 IsUpgradingAll = false;
                 // Обновляем список установленных приложений после завершения
                 await LoadAppsAsync();
@@ -66,7 +67,7 @@ namespace Ven4Tools.ViewModels
             if (IsUpdatingSelected) return;
             try
             {
-                if (Views.UiGuards.WarnIfInstallBusy()) return;
+                if (Views.UiGuards.WarnIfInstallBusy() || Views.UiGuards.WarnIfOffline()) return;
 
                 var visible = DisplayedApps.Where(a => a.IsSelected && a.HasUpdate).ToList();
                 if (visible.Count == 0) return;
@@ -92,7 +93,7 @@ namespace Ven4Tools.ViewModels
             try
             {
                 if (app == null) return;
-                if (Views.UiGuards.WarnIfInstallBusy()) return;
+                if (Views.UiGuards.WarnIfInstallBusy() || Views.UiGuards.WarnIfOffline()) return;
                 await UpdateAppAsync(app);
             }
             catch (Exception ex) { AppLogger.Write($"❌ Ошибка: {ex.Message}"); }
@@ -143,6 +144,7 @@ namespace Ven4Tools.ViewModels
                 var exit = DescribeWingetExitCode(code);
                 if (exit.Success)
                 {
+                    InstalledAppsChanges.Bump();
                     // Успех, в т.ч. коды «требуется перезагрузка» (WingetErrorMapper.IsSuccessWithReboot)
                     app.Available = "";
                     Application.Current?.Dispatcher.Invoke(() => { ApplyFilter(); RecomputeStats(); });
@@ -175,7 +177,9 @@ namespace Ven4Tools.ViewModels
                 var result = await AppUninstallService.UninstallAsync(app.WingetId, app.Name);
                 if (result.Ok)
                 {
-                    _allApps.Remove(app);
+                    // Список мог перечитаться, пока шло удаление (раздел показали снова):
+                    // в нём уже другой объект той же программы.
+                    _allApps.RemoveAll(a => a.WingetId == app.WingetId && a.Name == app.Name);
                     ApplyFilter();
                     AppLogger.Write($"✅ {app.Name} удалён");
                 }

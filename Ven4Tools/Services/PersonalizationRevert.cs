@@ -52,12 +52,15 @@ namespace Ven4Tools.Services
             var parts = PersonalizationService.Default;
             var steps = new List<Step>
             {
-                new("Свой Пуск", () => { start.Revert(out _); return !start.HasUndo; }),
-                new("Тема панели задач и ушки Венчика", () => { theme.RevertAll(out _); return !theme.HasUndo; }),
-                new("Панель задач и Пуск", () => { var r = taskbar.RevertAll(); return r.Blocked.Count == 0 && !taskbar.HasUndo; }),
+                new("Свой Пуск", () => { bool broken = start.BrokenBackup != null; start.Revert(out _); return !broken && !start.HasUndo; }),
+                new("Тема панели задач и ушки Венчика", () => { bool broken = theme.BrokenBackup != null; theme.RevertAll(out _); return !broken && !theme.HasUndo; }),
+                new("Панель задач и Пуск", () => { bool broken = taskbar.BrokenBackup != null; var r = taskbar.RevertAll(); return !broken && r.Blocked.Count == 0 && !taskbar.HasUndo; }),
             };
+            // Состояние читаем до первого отката: испорченный файл откладывается в .bad, дальше
+            // раздел выглядит пустым, и «вернули» означало бы «нечего было читать».
+            bool partsBroken = parts.BrokenBackup != null;
             foreach (var part in Enum.GetValues<PersonalizationPart>())
-                steps.Add(new("Персонализация: " + part, () => { parts.Revert(part); return !parts.IsApplied(part); }));
+                steps.Add(new("Персонализация: " + part, () => { parts.Revert(part); return !partsBroken && !parts.IsApplied(part); }));
             return steps;
         }
 

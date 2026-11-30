@@ -48,7 +48,7 @@ namespace Ven4Tools.Views
             foreach (var id in pins)
             {
                 var app = catalog?.Apps.FirstOrDefault(a => a.Id == id);
-                string name = app?.Name ?? id;
+                string name = app?.Name ?? InstallableApps.Find(id)?.DisplayName ?? id;
 
                 var card = new Border
                 {
@@ -95,31 +95,16 @@ namespace Ven4Tools.Views
             if ((sender as Button)?.Tag is not string id) return;
             if (UiGuards.WarnIfInstallBusy()) return;
 
-            var catalog = CatalogLoaderService.State.Catalog;
-            var catalogApp = catalog?.Apps.FirstOrDefault(a => a.Id == id);
-            if (catalogApp == null) { AppLogger.Write($"❌ Приложение {id} не найдено в каталоге"); return; }
+            var appInfo = InstallableApps.Find(id);
+            if (appInfo == null)
+            {
+                AppLogger.Write($"❌ Приложение {id} не найдено в каталоге");
+                MessageBox.Show($"Приложение «{id}» не найдено в текущем каталоге.",
+                    "Не найдено", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
 
             var btn = sender as Button;
-
-            AppLogger.Write($"📌 Установка из пина: {catalogApp.Name}...");
-            var appInfo = new AppInfo
-            {
-                Id = catalogApp.Id, DisplayName = catalogApp.Name,
-                // Без категории AppInfo получал первое значение enum («Браузеры») —
-                // и порядок источников чужой категории (SourceOrderService).
-                Category = AppCategoryHelper.Parse(catalogApp.Category),
-                AlternativeId = catalogApp.WingetId,
-                InstallerUrls = !string.IsNullOrEmpty(catalogApp.DownloadUrl)
-                    ? new List<string> { catalogApp.DownloadUrl } : new(),
-                ChocoId = catalogApp.ChocoId,
-                // SHA256 обязателен для установки из пина по прямой ссылке.
-                Sha256 = catalogApp.Sha256
-            };
-            // Переопределение тихого флага (напр. AutoHotkey v2: "/silent" вместо "/S") —
-            // без этого установка из пина теряет override и падает на дефолтном "/S"
-            // (тот же фикс, что уже применён к переустановке из истории — HistoryTab).
-            if (!string.IsNullOrEmpty(catalogApp.SilentArgs))
-                appInfo.SilentArgs = catalogApp.SilentArgs;
             // В журнал — только смена статуса, не каждый процент загрузки (как в «Истории»).
             string? lastStatus = null;
             var prog = new Progress<AppInstallProgress>(p =>
@@ -131,6 +116,20 @@ namespace Ven4Tools.Views
 
             // Общий семафор: не даём пину запустить установку параллельно с каталогом/историей.
             if (btn != null) btn.IsEnabled = false;
+            string? blocked = null;
+            try { blocked = await InstallableApps.BlockedReasonAsync(appInfo); }
+            catch (Exception ex) { AppLogger.Write(ex, "PinsStripController.Availability"); }
+            if (blocked != null || UiGuards.WarnIfInstallBusy())
+            {
+                if (btn != null) btn.IsEnabled = true;
+                if (blocked != null)
+                {
+                    AppLogger.Write($"⚠ {appInfo.DisplayName}: {blocked}");
+                    MessageBox.Show($"«{appInfo.DisplayName}»: {blocked}", "Недоступно", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                return;
+            }
+            AppLogger.Write($"📌 Установка из пина: {appInfo.DisplayName}...");
             await InstallationService.InstallSemaphore.WaitAsync();
             try
             {
@@ -138,7 +137,7 @@ namespace Ven4Tools.Views
                 using var cts = new CancellationTokenSource();
                 string installDrive = _installDriveProvider();
                 var r = await installer.InstallAppAsync(appInfo, new[] { "winget", "msstore" }, cts.Token, prog, installDrive, null, UiGuards.ConfirmPackageManagerInstallAsync);
-                AppLogger.Write(r.Success ? $"✅ {catalogApp.Name}" : $"❌ {r.Message}");
+                AppLogger.Write(r.Success ? $"✅ {appInfo.DisplayName}: {r.Message}" : $"❌ {appInfo.DisplayName}: {r.Message}");
             }
             catch (OperationCanceledException)
             {
@@ -148,11 +147,11 @@ namespace Ven4Tools.Views
                 // блока исключение вылетало бы из async void-обработчика и роняло
                 // приложение целиком — как уже сделано в каталоге, карточке, Office
                 // и вкладке «Установленные».
-                AppLogger.Write($"⏹️ Установка {catalogApp.Name} прервана");
+                AppLogger.Write($"⏹️ Установка {appInfo.DisplayName} прервана");
             }
             catch (Exception ex)
             {
-                AppLogger.Write($"❌ Ошибка установки {catalogApp.Name}: {ex.Message}");
+                AppLogger.Write($"❌ Ошибка установки {appInfo.DisplayName}: {ex.Message}");
             }
             finally
             {

@@ -22,7 +22,8 @@ namespace Ven4Tools.Launcher
                         _installPath                 = settings.InstallPath ?? "";
                         _clientPath                  = settings.ClientPath  ?? "";
                         _backgroundUpdates           = settings.BackgroundUpdates;
-                        _autostart                   = settings.Autostart;
+                        // Правда — в реестре: галка установщика пишет только туда.
+                        _autostart                   = GetAutostart();
                         _startMinimized              = settings.StartMinimized;
                         _autoUpdateClient            = settings.AutoUpdateClient;
                         // Незнакомое/повреждённое значение enum (например, из битого

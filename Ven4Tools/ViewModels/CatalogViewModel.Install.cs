@@ -67,10 +67,15 @@ namespace Ven4Tools.ViewModels
                 Apps.Where(a => a.IsSelected && a.IsSelectable).ToList(),
                 row => row.AppId, row => row.App.CategoryString,
                 unattended?.AppIds ?? SelectedApps.Select(a => a.AppId).ToList());
+            // Отмечено, пока доступность проверялась, а потом оказалось недоступно: раньше такие
+            // программы молча выпадали, а итог говорил «ошибок: 0».
+            var dropped = Apps.Where(a => a.IsSelected && a.IsInstallBlocked).ToList();
             if (selected.Count == 0)
             {
                 if (!silent)
-                    MessageBox.Show("Выберите хотя бы одну программу!", "Ven4Tools", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    MessageBox.Show(dropped.Count > 0
+                            ? $"Выбранные программы сейчас недоступны: {string.Join(", ", dropped.Select(d => d.DisplayName))}"
+                            : "Выберите хотя бы одну программу!", "Ven4Tools", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return null;
             }
             if (silent)
@@ -136,6 +141,12 @@ namespace Ven4Tools.ViewModels
             // отбираются записи именно этой установки, а не прошлых сеансов.
             var batchStartedUtc = DateTime.UtcNow;
             var tally = new InstallBatchTally();
+            foreach (var row in dropped)
+            {
+                tally.FailedRows.Add((row, row.InstallBlockedReason));
+                tally.Failed++;
+                Log($"⏭ {row.DisplayName}: {row.InstallBlockedReason}");
+            }
             bool cancelled = false;
 
             // Шаг 3: сами установки.
@@ -184,7 +195,14 @@ namespace Ven4Tools.ViewModels
 
                 await UpdateInstalledStatusAsync();
             }
-            catch (OperationCanceledException) { InstallStatusText = "⏹️ Установка отменена"; cancelled = true; }
+            catch (OperationCanceledException)
+            {
+                InstallStatusText = "⏹️ Установка отменена";
+                cancelled = true;
+                // Часть набора уже встала: без пересчёта в списке «Установлено», а в карточке «Установить».
+                try { await UpdateInstalledStatusAsync(); }
+                catch (Exception ex) { AppLogger.Write(ex, "CatalogViewModel.CancelRefresh"); }
+            }
             finally
             {
                 IsInstalling = false;
@@ -197,6 +215,8 @@ namespace Ven4Tools.ViewModels
                 // И после обычного завершения, и после отмены: то, что не встало,
                 // пользователь должен увидеть здесь же, а не только в логе.
                 PublishFailedInstalls(tally.FailedRows, batchStartedUtc);
+                // Поставленное из набора убираем: кнопка считала его и обещала «Установить (4)» вместо одной.
+                foreach (var row in tally.InstalledRows) row.IsSelected = false;
                 _ = UpdateSpaceStatusAsync();
             }
 

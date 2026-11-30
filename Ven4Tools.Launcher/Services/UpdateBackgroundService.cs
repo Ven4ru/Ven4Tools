@@ -118,8 +118,12 @@ namespace Ven4Tools.Launcher.Services
                 if (token.IsCancellationRequested) return;
                 try
                 {
-                    int count = await CountWingetUpgradesAsync(token);
-                    WingetUpgradeCountChanged?.Invoke(count);
+                    // Параноидальный режим клиента запрещает фоновый winget — тот же запрет здесь.
+                    if (!ClientPrivacySettings.IsParanoidMode())
+                    {
+                        int count = await CountWingetUpgradesAsync(token);
+                        WingetUpgradeCountChanged?.Invoke(count);
+                    }
                 }
                 catch (Exception ex) { Log($"Ошибка подсчёта обновлений winget: {ex.Message}"); }
 

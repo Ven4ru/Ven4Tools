@@ -14,6 +14,8 @@ namespace Ven4Tools.ViewModels
         // (см. также disks/WU-часть в DiagnosticsViewModel.Checks.cs).
         private bool _lastRunHadCritical;
         private bool _lastRunHadWarning;
+        // Какая-то проверка не отработала: «всё в порядке» говорить нельзя.
+        private bool _lastRunIncomplete;
 
         // Находки словами, с названием раздела, где смотреть: общий бейдж без них
         // говорил «есть на что посмотреть», не объясняя, на что.
@@ -35,6 +37,7 @@ namespace Ven4Tools.ViewModels
             catch (Exception ex)
             {
                 AppLogger.Write(ex, "DiagnosticsViewModel.RunRebootHistoryCheckAsync");
+                _lastRunIncomplete = true;
                 RebootStatusRow = new DiagnosticsTextRow { Text = "Недоступно: не удалось прочитать журнал событий.", ForegroundKey = "StatusWarning" };
                 ShowRebootStatusRow = true;
                 return new List<RebootDiagnosis>();

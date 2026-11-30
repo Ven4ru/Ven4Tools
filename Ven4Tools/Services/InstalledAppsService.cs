@@ -90,6 +90,42 @@ namespace Ven4Tools.Services
             }
         }
 
+        /// <summary>
+        /// Имя программы в Windows по ID пакета. В каталоге имя короче («7-Zip» против
+        /// «7-Zip 26.02 (x64 edition)»), а деинсталлятор ищется по точному имени: без него
+        /// не закрывалась запущенная программа и не проверялось, что она правда удалена.
+        /// </summary>
+        /// <returns>null — не нашли или имя обрезано winget.</returns>
+        public static async Task<string?> FindRegistryNameAsync(string? wingetId)
+        {
+            if (string.IsNullOrEmpty(wingetId)) return null;
+            try
+            {
+                var (_, output) = await WingetRunner.RunAsync(SinglePackageArgs(wingetId));
+                return ParseFirstName(WingetRunner.StripAnsi(output), wingetId);
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Write($"[InstalledAppsService] Имя пакета {wingetId}: {ex.Message}");
+                return null;
+            }
+        }
+
+        internal static string? ParseFirstName(string output, string wingetId)
+        {
+            var lines = output.Replace("\r\n", "\n").Split('\n');
+            int sep = Array.FindIndex(lines, WingetRunner.IsTableSeparator);
+            if (sep < 0) return null;
+            for (int i = sep + 1; i < lines.Length; i++)
+            {
+                int at = lines[i].IndexOf(" " + wingetId, StringComparison.OrdinalIgnoreCase);
+                if (at <= 0) continue;
+                string name = lines[i].Substring(0, at).Trim();
+                return name.Length == 0 || name.EndsWith('…') ? null : name;
+            }
+            return null;
+        }
+
         // internal, а не private: единственное, что можно проверить юнит-тестом без
         // живого winget — что запрашивается ровно один пакет, а не весь список.
         internal static string[] SinglePackageArgs(string wingetId) =>

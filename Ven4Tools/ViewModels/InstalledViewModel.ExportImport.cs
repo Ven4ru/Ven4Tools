@@ -41,7 +41,7 @@ namespace Ven4Tools.ViewModels
 
         private async Task RunImportAsync()
         {
-            if (IsImporting) return;
+            if (IsImporting || Views.UiGuards.WarnIfOffline()) return;
 
             var dlg = new Microsoft.Win32.OpenFileDialog
             {
@@ -99,7 +99,11 @@ namespace Ven4Tools.ViewModels
 
                 // Обновляем список, если winget реально отработал: при частичной неудаче
                 // часть пакетов всё равно установлена, и список обязан это отразить.
-                if (code != -1) await LoadAppsAsync();
+                if (code != -1)
+                {
+                    InstalledAppsChanges.Bump();
+                    await LoadAppsAsync();
+                }
             }
             catch (Exception ex) { AppLogger.Write($"❌ Ошибка импорта: {ex.Message}"); }
             finally

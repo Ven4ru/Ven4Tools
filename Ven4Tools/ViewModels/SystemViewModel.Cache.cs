@@ -285,11 +285,12 @@ namespace Ven4Tools.ViewModels
             if (r != MessageBoxResult.Yes) return;
             // Синхронная команда: исключение (файл занят антивирусом) ушло бы в
             // необработанные исключения окна.
-            try { OfflineService.ClearCache(); }
+            bool cleared = false;
+            try { cleared = OfflineService.ClearCache(); }
             catch (Exception ex) { AppLogger.Write($"❌ {ex.Message}"); }
             UpdateCacheStats();
             LoadCacheAppsList();
-            AppLogger.Write("✅ Кэш очищен");
+            AppLogger.Write(cleared ? "✅ Кэш очищен" : "⚠ Кэш очищен не полностью: часть файлов занята или папка не принадлежит Ven4Tools");
         }
 
         private bool _isDownloadingToCache;

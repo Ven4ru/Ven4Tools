@@ -81,17 +81,34 @@ namespace Ven4Tools.Services
 
         /// <summary>Делит найденные обновления на те, что ставим, и исключённые.</summary>
         internal static (List<WingetOutputParser.UpgradeEntry> Targets, List<string> Excluded) SelectTargets(
-            IEnumerable<WingetOutputParser.UpgradeEntry> entries, IEnumerable<string> excludedIds)
+            IEnumerable<WingetOutputParser.UpgradeEntry> entries, IEnumerable<string> excludedIds,
+            Func<WingetOutputParser.UpgradeEntry, bool>? isIgnored = null)
         {
             var excluded = new HashSet<string>(excludedIds, StringComparer.OrdinalIgnoreCase);
             var targets = new List<WingetOutputParser.UpgradeEntry>();
             var skipped = new List<string>();
             foreach (var entry in entries)
             {
-                if (excluded.Contains(entry.Id)) skipped.Add(entry.Id);
+                if (excluded.Contains(entry.Id) || isIgnored?.Invoke(entry) == true) skipped.Add(entry.Id);
                 else targets.Add(entry);
             }
             return (targets, skipped);
+        }
+
+        /// <summary>
+        /// «Пропустить это обновление» 🔕 из каталога: версия, которую просили не ставить.
+        /// Раньше отметка меняла только цвет карточки, а автообновление ставило ровно её.
+        /// </summary>
+        private static Func<WingetOutputParser.UpgradeEntry, bool> IgnoredVersionFilter()
+        {
+            var ignored = new IgnoredUpdatesService();
+            var appIds = (CatalogLoaderService.State.Catalog?.Apps ?? new List<Models.App>())
+                .Where(a => !string.IsNullOrEmpty(a.WingetId))
+                .GroupBy(a => a.WingetId!, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First().Id, StringComparer.OrdinalIgnoreCase);
+            return entry =>
+                appIds.TryGetValue(entry.Id, out string? appId) &&
+                ignored.GetIgnoredVersion(appId) is { } version && version == entry.Available;
         }
 
         /// <summary>
@@ -118,7 +135,7 @@ namespace Ven4Tools.Services
                 return result;
             }
 
-            var (targets, excluded) = SelectTargets(entries, excludedIds);
+            var (targets, excluded) = SelectTargets(entries, excludedIds, IgnoredVersionFilter());
             result.Excluded.AddRange(excluded);
             if (targets.Count == 0) return result;
 

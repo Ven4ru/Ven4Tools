@@ -151,7 +151,8 @@ namespace Ven4Tools.Services
             // Сравнение именно на неравенство, а не «стало больше»: после частичного
             // обновления (5 → 3) оставшиеся 3 всё ещё стоит показать, а _lastUpgradeCount
             // при этом обязан уменьшиться, иначе возврат к 5 уже не был бы замечен.
-            if (count > 0 && count != _lastUpgradeCount)
+            // После автообновления сюда приходят и при выключенных уведомлениях.
+            if (count > 0 && count != _lastUpgradeCount && ProfileService.Current.NotifyAppUpdates)
             {
                 string word = Plural(count, "обновление", "обновления", "обновлений");
                 ShowNotification(
@@ -171,6 +172,9 @@ namespace Ven4Tools.Services
         /// </summary>
         public static int AvailableCount { get; private set; } = -1;
         public static event Action? CountChanged;
+
+        /// <summary>Число обновлений из раздела «Установленные»: «Обзор» до трёх часов показывал прежнее.</summary>
+        public static void ReportAvailableCount(int count) => SetAvailableCount(count);
 
         private static void SetAvailableCount(int count)
         {

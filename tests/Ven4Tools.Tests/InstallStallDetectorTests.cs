@@ -49,6 +49,26 @@ public sealed class InstallStallDetectorTests
     }
 
     [Fact]
+    public void Observe_ТолькоШумВывода_СчитаетсяЗависанием()
+    {
+        var d = new InstallStallDetector(T0, TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(90), ioNoise: 128 * 1024);
+        string? reason = null;
+        // 30 КБ строк хода каждые полминуты: в сумме много, но за замер — шум.
+        for (int i = 0; i <= 31 && reason == null; i++)
+            reason = d.Observe(T0.AddSeconds(30 * i), 30_000L * i, 180_000_000);
+        Assert.NotNull(reason);
+        Assert.Contains("без признаков работы", reason);
+    }
+
+    [Fact]
+    public void Observe_ПапкаРастётМедленнееПорога_ЭтоРабота()
+    {
+        var d = new InstallStallDetector(T0, TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(90), ioNoise: 128 * 1024);
+        for (int i = 0; i < 100; i++)
+            Assert.Null(d.Observe(T0.AddSeconds(30 * i), 0, 10_000L * i));
+    }
+
+    [Fact]
     public void WingetErrorMapper_ЗависаниеКлиентом_ЧитаемаяПричина()
     {
         var message = WingetErrorMapper.MapExitCode(WingetErrorMapper.StalledByClient);

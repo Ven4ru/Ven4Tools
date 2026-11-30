@@ -17,6 +17,9 @@ namespace Ven4Tools.ViewModels
         /// Первая загрузка каталога — одна на сеанс, кто бы её ни запросил первым:
         /// вкладка при открытии или тихий режим, которому нужно дождаться её конца.
         /// </summary>
+        /// <summary>Первая загрузка каталога завершилась (успешно или нет).</summary>
+        public bool IsInitialLoadDone => _initialLoad?.IsCompleted == true;
+
         public Task EnsureLoadedAsync() => _initialLoad ??= LoadAsync();
 
         public async Task<UnattendedReport> RunUnattendedAsync(UnattendedRequest request)

@@ -99,21 +99,28 @@ namespace Ven4Tools.Services
             catch { return (0, 0); }
         }
 
-        public static void ClearCache()
+        /// <returns>true — кэш действительно пуст; false — папка чужая или часть файлов не удалилась.</returns>
+        public static bool ClearCache()
         {
             try
             {
                 var dir = CachePath;
-                if (!Directory.Exists(dir)) return;
+                if (!Directory.Exists(dir)) return true;
                 if (!HasValidMarker(dir))
                 {
                     AppLogger.Write($"[OfflineService] Очистка отменена: папка не является кэшем Ven4Tools: {dir}");
-                    return;
+                    return false;
                 }
+                bool all = true;
                 foreach (var file in GetCachePayloadFiles(dir))
-                    try { File.Delete(file); } catch { }
+                    try { File.Delete(file); } catch { all = false; }
+                return all;
             }
-            catch (Exception ex) { AppLogger.Write($"[OfflineService] Очистка офлайн-кэша: {ex.Message}"); }
+            catch (Exception ex)
+            {
+                AppLogger.Write($"[OfflineService] Очистка офлайн-кэша: {ex.Message}");
+                return false;
+            }
         }
 
         /// <summary>

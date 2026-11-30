@@ -102,6 +102,25 @@ namespace Ven4Tools.Services
             return sum;
         }
 
+        /// <summary>Размеры вложенных папок первого уровня; файлы в корне — под пустым именем.</summary>
+        public static Dictionary<string, long> FolderSizes(string folder)
+        {
+            var sizes = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                if (!Directory.Exists(folder)) return sizes;
+                var root = new DirectoryInfo(folder);
+                foreach (var d in root.EnumerateDirectories())
+                    sizes[d.Name] = FolderBytes(d.FullName);
+                foreach (var f in root.EnumerateFiles())
+                {
+                    try { sizes[""] = sizes.GetValueOrDefault("") + f.Length; } catch { }
+                }
+            }
+            catch { }
+            return sizes;
+        }
+
         private const uint Th32csSnapProcess = 0x00000002;
         private const uint ProcessQueryLimitedInformation = 0x1000;
         private static readonly IntPtr InvalidHandle = new(-1);

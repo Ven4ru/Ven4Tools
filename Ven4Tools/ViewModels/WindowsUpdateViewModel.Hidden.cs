@@ -92,6 +92,11 @@ namespace Ven4Tools.ViewModels
             if (_hiddenLoadedOnce) return;
             // Поиск скрытых — запрос к серверам Microsoft: в параноидальном режиме сам
             // не начинается, только по кнопке.
+            if (OfflineService.IsOffline)
+            {
+                HiddenStatusText = "Автозагрузка списка отключена (офлайн-режим). Нажмите «Обновить список».";
+                return;
+            }
             if (ProfileService.Current.ParanoidMode)
             {
                 HiddenStatusText = "Автозагрузка списка отключена (параноидальный режим). Нажмите «Обновить список».";
