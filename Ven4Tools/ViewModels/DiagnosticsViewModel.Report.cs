@@ -21,6 +21,8 @@ namespace Ven4Tools.ViewModels
             SetHealthBadgeBrush("TextSecondary");
             _lastRunHadCritical = false;
             _lastRunHadWarning = false;
+            _lastRunFindings.Clear();
+            HealthFindingsText = "";
             ShowPlaceholders = false;
 
             try
@@ -46,6 +48,7 @@ namespace Ven4Tools.ViewModels
                     HealthBadgeText = "🟢 Всё в порядке";
                     SetHealthBadgeBrush("StatusSuccess");
                 }
+                HealthFindingsText = string.Join("\n", _lastRunFindings);
                 LastRunText = $"Последний запуск: {DateTime.Now:g}";
                 AppLogger.Write("🔍 Диагностика ПК выполнена");
             }
@@ -70,6 +73,12 @@ namespace Ven4Tools.ViewModels
                 sb.AppendLine();
                 sb.AppendLine("--- Датчики ---");
                 sb.AppendLine(SensorsReportText());
+                if (HealthFindingsText.Length > 0)
+                {
+                    sb.AppendLine();
+                    sb.AppendLine("--- Что нашлось ---");
+                    sb.AppendLine(HealthFindingsText);
+                }
                 sb.AppendLine();
                 sb.AppendLine("--- История перезагрузок и сбоев ---");
                 if (_lastRebootDiagnoses.Count == 0)

@@ -45,6 +45,8 @@ namespace Ven4Tools.ViewModels
                     });
                 }
                 DiskRows = rows;
+                int badDisks = disks.Count(d => d.Health is DiskHealth.Warning or DiskHealth.Unhealthy);
+                if (badDisks > 0) _lastRunFindings.Add($"🔴 «Диски»: дисков с предупреждением Windows — {badDisks}");
             }
             catch (Exception ex)
             {
@@ -67,6 +69,7 @@ namespace Ven4Tools.ViewModels
                 }
 
                 _lastRunHadWarning = true;
+                _lastRunFindings.Add($"🟡 «Ошибки Windows Update»: ошибок за 7 дней — {failures.Count}");
                 WuRows = failures.Take(20)
                     .Select(f => new DiagnosticsTextRow { Text = $"🟡 {f.TimeCreated:g} — {f.Message}", ForegroundKey = "TextPrimary" })
                     .ToList();

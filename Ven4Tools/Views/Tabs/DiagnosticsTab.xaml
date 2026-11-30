@@ -47,6 +47,17 @@
                     </Grid>
                 </Border>
 
+                <!-- Что именно нашла диагностика: раздел и количество. Пока находок нет — скрыто. -->
+                <Border x:Name="pnlHealthFindings" Background="{DynamicResource CardBackground}" CornerRadius="8" Padding="16" Margin="0,0,0,12"
+                        Visibility="{Binding HealthFindingsText, Converter={StaticResource StringToVis}}">
+                    <StackPanel>
+                        <TextBlock Text="Что нашлось — смотрите разделы ниже:" FontWeight="SemiBold" Margin="0,0,0,8"
+                                   Foreground="{DynamicResource TextPrimary}"/>
+                        <TextBlock x:Name="txtHealthFindings" Text="{Binding HealthFindingsText}" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource TextPrimary}"/>
+                    </StackPanel>
+                </Border>
+
                 <!-- Информация о системе -->
                 <GroupBox Header="💻 Информация о системе" Margin="0,0,0,12">
                     <StackPanel>

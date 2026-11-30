@@ -55,8 +55,9 @@ namespace Ven4Tools.ViewModels
                 }
             }, _ => Row.CanLaunch && !IsBusy);
 
-            InstallCommand   = RelayCommand.FromAsync(async _ => await InstallAsync(),   _ => !IsInstalled && !IsBusy);
-            ReinstallCommand = RelayCommand.FromAsync(async _ => await ReinstallAsync(), _ => IsInstalled && !IsBusy);
+            InstallCommand   = RelayCommand.FromAsync(async _ => await InstallAsync(),   _ => !IsInstalled && !IsBusy && !Row.IsInstallBlocked);
+            // Переустановка сначала удаляет: без доступного источника программа осталась бы удалённой.
+            ReinstallCommand = RelayCommand.FromAsync(async _ => await ReinstallAsync(), _ => IsInstalled && !IsBusy && !Row.IsInstallBlocked);
             // Удаление из карточки шло сразу по нажатию, без вопроса, — в отличие от той же
             // кнопки на «Установленных». Подтверждение — тем же текстом, что там.
             UninstallCommand = RelayCommand.FromAsync(async _ =>
@@ -116,6 +117,9 @@ namespace Ven4Tools.ViewModels
         public bool ShowLaunchButton => Row.CanLaunch && !IsReinstalling;
         public bool ShowInstallButton => !IsInstalled && !IsReinstalling;
         public bool ShowInstalledActions => IsInstalled && !IsReinstalling;
+
+        // Та же причина, что блокирует строку в списке; пусто — надпись скрыта.
+        public string InstallBlockedReason => Row.InstallBlockedReason;
 
         private bool _isBusy;
         public bool IsBusy
@@ -293,6 +297,10 @@ namespace Ven4Tools.ViewModels
                     OnPropertyChanged(nameof(VersionText));
                     OnPropertyChanged(nameof(ShowInstallButton));
                     OnPropertyChanged(nameof(ShowInstalledActions));
+                    RefreshCommands();
+                    break;
+                case nameof(AppRowViewModel.Availability):
+                    OnPropertyChanged(nameof(InstallBlockedReason));
                     RefreshCommands();
                     break;
                 case nameof(AppRowViewModel.CanLaunch):

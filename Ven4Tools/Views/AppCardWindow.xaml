@@ -48,6 +48,9 @@
                     <Run Text="  ·  Размер: "/>
                     <Run Text="{Binding SizeText, Mode=OneWay}"/>
                 </TextBlock>
+                <TextBlock x:Name="txtInstallBlocked" Text="{Binding InstallBlockedReason, Mode=OneWay}" Foreground="{DynamicResource StatusWarning}"
+                           FontSize="11" Margin="0,8,0,0" TextWrapping="Wrap"
+                           Visibility="{Binding InstallBlockedReason, Mode=OneWay, Converter={StaticResource StringToVis}}"/>
                 <TextBlock Text="{Binding StatusText}" Foreground="{DynamicResource TextSecondary}"
                            FontSize="11" Margin="0,8,0,0" TextWrapping="Wrap"/>
             </StackPanel>

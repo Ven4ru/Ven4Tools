@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using Ven4Tools.Services;
@@ -13,6 +14,10 @@ namespace Ven4Tools.ViewModels
         // (см. также disks/WU-часть в DiagnosticsViewModel.Checks.cs).
         private bool _lastRunHadCritical;
         private bool _lastRunHadWarning;
+
+        // Находки словами, с названием раздела, где смотреть: общий бейдж без них
+        // говорил «есть на что посмотреть», не объясняя, на что.
+        private readonly List<string> _lastRunFindings = new();
 
         private async Task<List<RebootDiagnosis>> RunRebootHistoryCheckAsync()
         {
@@ -54,6 +59,11 @@ namespace Ven4Tools.ViewModels
             }
 
             RebootCards = cards;
+
+            int bsods = diagnoses.Count(d => d.Category == RebootCategory.Bsod);
+            int otherFailures = diagnoses.Count - bsods;
+            if (bsods > 0) _lastRunFindings.Add($"🔴 «История перезагрузок и сбоев»: синих экранов — {bsods}");
+            if (otherFailures > 0) _lastRunFindings.Add($"🟡 «История перезагрузок и сбоев»: нештатных завершений — {otherFailures}");
 
             // Кнопку фикса показываем, только если быстрый запуск сейчас
             // действительно включён (или статус не удалось определить) —

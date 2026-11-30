@@ -532,6 +532,10 @@
     "t": "--- Blue screens: decoded ---"
   },
   {
+    "s": "--- Что нашлось ---",
+    "t": "--- Findings ---"
+  },
+  {
     "s": "--update-apps и возврат драйверов задаются разными запусками.",
     "t": "--update-apps and driver restore must be given in separate runs."
   },
@@ -10456,6 +10460,10 @@
     "t": "Previously applied tweaks are no longer in effect: {0}. {1}. A major Windows update usually undoes them."
   },
   {
+    "s": "Сейчас недоступно: ни один источник не отдаёт установщик.",
+    "t": "Currently unavailable: no source provides the installer."
+  },
+  {
     "s": "Сейчас: включено — Windows Update не должен предлагать драйверы вместе с ежемесячными обновлениями.",
     "t": "Now: on — Windows Update should not offer drivers with the monthly updates."
   },
@@ -12370,6 +12378,10 @@
   {
     "s": "Что можно сделать: выбрать другую папку установки в своём профиле или вернуть себе права на эту папку (свойства папки → Безопасность). Если папка находится в «Документах» и включён «Контролируемый доступ к папкам» Защитника Windows — он тоже выглядит как «нет доступа».",
     "t": "What you can do: choose another install folder in your profile or get your permissions on this folder back (folder properties → Security). If the folder is in “Documents” and Microsoft Defender “Controlled folder access” is on, it also looks like “no access”."
+  },
+  {
+    "s": "Что нашлось — смотрите разделы ниже:",
+    "t": "Findings — see the sections below:"
   },
   {
     "s": "Что нового",
@@ -17128,6 +17140,18 @@
     "t": "\uD83D\uDD27 Fixing problems..."
   },
   {
+    "s": "\uD83D\uDD34 «Диски»: дисков с предупреждением Windows — {0}",
+    "t": "\uD83D\uDD34 “Disks”: disks with a Windows warning — {0}"
+  },
+  {
+    "s": "\uD83D\uDD34 «Здоровье дисков»: пора делать копию данных, дисков — {0}",
+    "t": "\uD83D\uDD34 “Disk health”: time to back up your data, disks — {0}"
+  },
+  {
+    "s": "\uD83D\uDD34 «История перезагрузок и сбоев»: синих экранов — {0}",
+    "t": "\uD83D\uDD34 “Restart and crash history”: blue screens — {0}"
+  },
+  {
     "s": "\uD83D\uDD34 Критично — есть находки, требующие внимания",
     "t": "\uD83D\uDD34 Critical — some findings need attention"
   },
@@ -17346,6 +17370,18 @@
   {
     "s": "\uD83D\uDEE1️ Создаю точку восстановления...",
     "t": "\uD83D\uDEE1️ Creating a restore point..."
+  },
+  {
+    "s": "\uD83D\uDFE1 «Здоровье дисков»: стоит понаблюдать, дисков — {0}",
+    "t": "\uD83D\uDFE1 “Disk health”: worth keeping an eye on, disks — {0}"
+  },
+  {
+    "s": "\uD83D\uDFE1 «История перезагрузок и сбоев»: нештатных завершений — {0}",
+    "t": "\uD83D\uDFE1 “Restart and crash history”: unexpected shutdowns — {0}"
+  },
+  {
+    "s": "\uD83D\uDFE1 «Ошибки Windows Update»: ошибок за 7 дней — {0}",
+    "t": "\uD83D\uDFE1 “Windows Update errors”: errors in the last 7 days — {0}"
   },
   {
     "s": "\uD83D\uDFE1 Есть на что посмотреть",

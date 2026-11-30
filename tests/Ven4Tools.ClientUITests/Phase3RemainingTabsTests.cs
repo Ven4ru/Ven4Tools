@@ -102,6 +102,10 @@ namespace Ven4Tools.ClientUITests
 
         private static void ClickAndWaitReEnabled(AppSession s, Button btn, int timeoutSec = 30)
         {
+            // Вкладка сама запускает проверку при открытии, и кнопка на это время отключена:
+            // Invoke на отключённой кнопке бросает ElementNotEnabledException.
+            Retry.WhileFalse(() => btn.IsEnabled, timeout: TimeSpan.FromSeconds(timeoutSec),
+                interval: TimeSpan.FromMilliseconds(300), throwOnTimeout: false);
             btn.Invoke();
             Retry.WhileFalse(() => btn.IsEnabled, timeout: TimeSpan.FromSeconds(timeoutSec),
                 interval: TimeSpan.FromMilliseconds(300), throwOnTimeout: false);

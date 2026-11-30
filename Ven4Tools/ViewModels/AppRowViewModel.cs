@@ -197,6 +197,8 @@ namespace Ven4Tools.ViewModels
                 {
                     OnPropertyChanged(nameof(RowBrush));
                     OnPropertyChanged(nameof(IsSelectable));
+                    OnPropertyChanged(nameof(IsInstallBlocked));
+                    OnPropertyChanged(nameof(InstallBlockedReason));
                     OnPropertyChanged(nameof(SelectLabel));
                     OnPropertyChanged(nameof(ShowSuggestButton));
                     OnPropertyChanged(nameof(StatusTooltip));
@@ -213,10 +215,20 @@ namespace Ven4Tools.ViewModels
         // установить прямо сейчас (без VPN) провалилась бы так же, как Unavailable.
         // Разблокируется само при следующей проверке, если результат изменится
         // (например, пользователь включил VPN) — см. CatalogViewModel.Availability.
-        public bool IsSelectable =>
-            Availability != RowAvailability.Unavailable &&
-            Availability != RowAvailability.RegionBlocked &&
-            !JustInstalled;
+        public bool IsSelectable => !IsInstallBlocked && !JustInstalled;
+
+        // Единое правило «поставить сейчас не получится» для списка и окна карточки.
+        // Checking и Unknown не блокируют: это не отказ, а его отсутствие.
+        public bool IsInstallBlocked =>
+            Availability is RowAvailability.Unavailable or RowAvailability.RegionBlocked;
+
+        /// <summary>Почему установка недоступна — словами; пусто, если доступна.</summary>
+        public string InstallBlockedReason => Availability switch
+        {
+            RowAvailability.Unavailable => "Сейчас недоступно: ни один источник не отдаёт установщик.",
+            RowAvailability.RegionBlocked => RegionBlockedTooltip,
+            _ => ""
+        };
 
         public bool ShowSuggestButton =>
             (Availability == RowAvailability.Unavailable || Availability == RowAvailability.RegionBlocked)

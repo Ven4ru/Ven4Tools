@@ -18,6 +18,7 @@ namespace Ven4Tools.Tests
             Assert.Equal("Нажмите «Последний лог» для просмотра...", vm.LatestLogText);
             Assert.Equal("Диагностика ещё не запускалась", vm.HealthBadgeText);
             Assert.Equal("", vm.LastRunText);
+            Assert.Equal("", vm.HealthFindingsText);
             Assert.True(vm.ShowPlaceholders);
             Assert.Empty(vm.DiskRows);
             Assert.Empty(vm.WuRows);

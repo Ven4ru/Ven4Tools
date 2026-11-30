@@ -99,12 +99,15 @@ namespace Ven4Tools.ViewModels
         private async Task RefreshDiskHealthForBadgeAsync()
         {
             await RefreshDiskHealthAsync();
+            int backup = 0, watch = 0;
             foreach (var d in _lastDiskReadings)
             {
                 var level = DiskHealthVerdict.Evaluate(d).Level;
-                if (level == DiskVerdictLevel.Backup) _lastRunHadCritical = true;
-                else if (level == DiskVerdictLevel.Watch) _lastRunHadWarning = true;
+                if (level == DiskVerdictLevel.Backup) { _lastRunHadCritical = true; backup++; }
+                else if (level == DiskVerdictLevel.Watch) { _lastRunHadWarning = true; watch++; }
             }
+            if (backup > 0) _lastRunFindings.Add($"🔴 «Здоровье дисков»: пора делать копию данных, дисков — {backup}");
+            if (watch > 0) _lastRunFindings.Add($"🟡 «Здоровье дисков»: стоит понаблюдать, дисков — {watch}");
         }
 
         private static DiskHealthCard ToCard(DiskHealthReading d)
