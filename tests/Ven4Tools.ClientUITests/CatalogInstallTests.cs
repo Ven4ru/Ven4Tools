@@ -323,7 +323,7 @@ namespace Ven4Tools.ClientUITests
             reinstallBtn!.AsButton().Invoke();
 
             var reinstallDone = Retry.WhileFalse(
-                () => LogTexts(globalLog!).Any(t => t.Contains("переустановлен") || t.Contains("❌")),
+                () => LogTexts(globalLog!).Any(t => IsReinstallDone(t) || t.Contains("❌")),
                 timeout: InstallTimeout,
                 interval: TimeSpan.FromSeconds(1),
                 throwOnTimeout: false).Success;
@@ -338,10 +338,15 @@ namespace Ven4Tools.ClientUITests
                 "При переустановке из истории снова возникла ошибка отсутствия SHA256. " +
                 "Строки лога: " + string.Join(" | ", logTexts.TakeLast(10)));
 
-            bool reinstallSucceeded = logTexts.Any(t => t.Contains("переустановлен"));
+            bool reinstallSucceeded = logTexts.Any(IsReinstallDone);
             Assert.IsTrue(reinstallSucceeded,
                 "Переустановка AutoHotkey из истории не подтвердилась в логе как успешная. " +
                 "Строки лога: " + string.Join(" | ", logTexts.TakeLast(10)));
         }
+
+        // «История» показывает настоящий итог: «Установлено» или «версия не изменилась».
+        // Значок итога в журнале — отдельный элемент, в тексте его нет.
+        private static bool IsReinstallDone(string line) =>
+            line.Contains(": Установлено") || line.Contains(": Уже установлено");
     }
 }

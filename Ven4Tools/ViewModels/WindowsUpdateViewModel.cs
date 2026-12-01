@@ -163,6 +163,11 @@ namespace Ven4Tools.ViewModels
             // режим обещает блокировать. Ручная кнопка «Проверить» НЕ гейтится —
             // пользователь сам инициирует запрос, и вкладка «Windows Update» в тексте
             // параноидального режима не заявлена как полностью заблокированная.
+            if (OfflineService.IsOffline)
+            {
+                StatusText = "Автопроверка отключена (офлайн-режим). Нажмите «Проверить обновления» вручную.";
+                return;
+            }
             if (ProfileService.Current.ParanoidMode)
             {
                 StatusText = "Автопроверка отключена (параноидальный режим). Нажмите «Проверить обновления» вручную.";
@@ -190,6 +195,8 @@ namespace Ven4Tools.ViewModels
             IsSearching = true;
             StatusText = "⏳ Проверка обновлений...";
             Tree = Array.Empty<WindowsUpdateCategoryNode>();
+            // Иначе после неудачного поиска оставалось «Выбрано: 3», а «Установить» не делала ничего.
+            UpdateSelectionSummary();
             IsHideEnabled = false;
             // Идёт проверка — это не «пусто», а «загрузка»; не показываем пустое
             // состояние поверх дерева, пока не появится финальный результат.
@@ -350,7 +357,9 @@ namespace Ven4Tools.ViewModels
             SelectionSummaryText = $"Выбрано: {selectedIds.Count} патчей, {SizeFormatter.BytesToMB(totalBytes)}";
             // Пока идёт DISM/SFC/сброс Центра обновления, патчи не ставятся: сброс
             // останавливает службы обновления, а DISM работает с тем же хранилищем компонентов.
-            IsInstallEnabled = selectedIds.Count > 0 && !WindowsUpdateService.IsBusy && !IsSystemTaskRunning && !IsHiding;
+            // Чужую занятость (установка программ, фоновое скачивание) здесь не смотрим: кнопка
+            // гасла без причины и сама не включалась. Причину называет сервис при нажатии.
+            IsInstallEnabled = selectedIds.Count > 0 && !IsInstalling && !IsSystemTaskRunning && !IsHiding;
             IsHideEnabled = selectedIds.Count > 0 && !IsInstalling && !IsHiding && !IsSearching;
         }
 

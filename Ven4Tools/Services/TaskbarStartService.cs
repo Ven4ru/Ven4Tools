@@ -267,7 +267,8 @@ namespace Ven4Tools.Services
                     if (same && !adopt) continue;
                     // Прежнее состояние — только при первой правке, иначе «как было» станет нашим.
                     // На диск — до записи: при неожиданном сбое посередине откат уже сделанного не теряется.
-                    if (!undo.ContainsKey(s.Id))
+                    bool added = !undo.ContainsKey(s.Id);
+                    if (added)
                     {
                         undo[s.Id] = Snapshot(s);
                         Save(undo);
@@ -283,6 +284,8 @@ namespace Ven4Tools.Services
                         // Защищённые Windows настройки (например, виджеты в новых сборках).
                         AppLogger.Write($"⚠️ Панель задач: Windows не дала изменить «{s.Title}» — {ex.Message}");
                         result.Blocked.Add(s.Title);
+                        // Запись прошлого удачного «Применить» остаётся: наше значение всё ещё стоит.
+                        if (!added) continue;
                         undo.Remove(s.Id);
                         if (s.Id != AutoHideId) _owners?.Release(s.Key, s.Name, Owner(s));
                     }

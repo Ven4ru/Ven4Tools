@@ -89,6 +89,10 @@ namespace Ven4Tools.ViewModels
         private string _healthBadgeText = "Диагностика ещё не запускалась";
         public string HealthBadgeText { get => _healthBadgeText; private set => SetField(ref _healthBadgeText, value); }
 
+        // Что именно нашлось — под бейджем, по строке на раздел. Пусто, пока находок нет.
+        private string _healthFindingsText = "";
+        public string HealthFindingsText { get => _healthFindingsText; private set => SetField(ref _healthFindingsText, value); }
+
         // Тот же приём, что у ActivationViewModel.*StatusBrush: хранится ключ темы,
         // цвет вычисляется в геттере. Бейдж выставляется один раз за запуск
         // диагностики и до следующего запуска не трогается — запомненная кисть

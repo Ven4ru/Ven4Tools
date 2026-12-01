@@ -5,6 +5,13 @@ namespace Ven4Tools.Models
 {
     public class HistoryEntry
     {
+        /// <summary>Источник записи об обновлении установленной программы.</summary>
+        public const string UpgradeSource = "winget-upgrade";
+        /// <summary>Источник записи об установке из импортированного списка.</summary>
+        public const string ImportSource = "winget-import";
+        /// <summary>Начало AppId у программы, которой нет в каталоге: переустановить её отсюда нельзя.</summary>
+        public const string WingetOnlyPrefix = "winget:";
+
         [JsonProperty("appId")]
         public string AppId { get; set; } = "";
 
@@ -30,11 +37,23 @@ namespace Ven4Tools.Models
             "choco"  => "🍫 Chocolatey",
             "direct" => "🔗 Прямая ссылка",
             "cache"  => "🔌 Кэш",
+            "local"  => "📁 Локальный установщик",
+            "all-sources" => "🔀 Все источники",
+            UpgradeSource => "⬆ Обновление",
+            ImportSource  => "📥 Импорт списка",
             _        => Source
         };
 
         [JsonIgnore]
         public string DateLabel => InstalledAt.ToString("dd.MM.yyyy HH:mm");
+
+        /// <summary>
+        /// Кнопка «Переустановить»: записи датчиков и программ не из каталога раньше всегда
+        /// отвечали «не найдено в каталоге».
+        /// </summary>
+        [JsonIgnore]
+        public bool CanReinstall => AppId is not ("pawnio" or "presentmon")
+            && AppId?.StartsWith(WingetOnlyPrefix, StringComparison.Ordinal) != true;
 
         [JsonIgnore]
         public string StatusIcon => Success ? "✅" : "❌";
@@ -42,6 +61,6 @@ namespace Ven4Tools.Models
         [JsonIgnore]
         // Слово занимает в строке списка место одной ширины (шрифт моноширинный), чтобы
         // названия программ шли ровным столбцом на обоих языках.
-        public string ActionVerb => Tr(Success ? "установлено" : "не удалось").PadRight(12);
+        public string ActionVerb => Tr(!Success ? "не удалось" : Source == UpgradeSource ? "обновлено" : "установлено").PadRight(12);
     }
 }

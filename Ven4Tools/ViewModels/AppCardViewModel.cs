@@ -55,8 +55,9 @@ namespace Ven4Tools.ViewModels
                 }
             }, _ => Row.CanLaunch && !IsBusy);
 
-            InstallCommand   = RelayCommand.FromAsync(async _ => await InstallAsync(),   _ => !IsInstalled && !IsBusy);
-            ReinstallCommand = RelayCommand.FromAsync(async _ => await ReinstallAsync(), _ => IsInstalled && !IsBusy);
+            InstallCommand   = RelayCommand.FromAsync(async _ => await InstallAsync(),   _ => !IsInstalled && !Row.JustInstalled && !IsBusy && !Row.IsInstallBlocked);
+            // Переустановка сначала удаляет: без доступного источника программа осталась бы удалённой.
+            ReinstallCommand = RelayCommand.FromAsync(async _ => await ReinstallAsync(), _ => IsInstalled && !IsBusy && !Row.IsInstallBlocked && !NoOfflineSource);
             // Удаление из карточки шло сразу по нажатию, без вопроса, — в отличие от той же
             // кнопки на «Установленных». Подтверждение — тем же текстом, что там.
             UninstallCommand = RelayCommand.FromAsync(async _ =>
@@ -65,6 +66,8 @@ namespace Ven4Tools.ViewModels
                         System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question) != System.Windows.MessageBoxResult.Yes) return;
                 await UninstallAsync();
             }, _ => IsInstalled && !IsBusy);
+
+            CancelCommand = new RelayCommand(_ => CancelInstall(), _ => CanCancel);
 
             TogglePinCommand = new RelayCommand(_ =>
             {
@@ -87,11 +90,22 @@ namespace Ven4Tools.ViewModels
 
         public string? OfficialSiteUrl => HomepageUrlHelper.ExtractHomepage(Row.App.InstallerUrls.FirstOrDefault());
 
-        public string VersionText => IsInstalled && !string.IsNullOrEmpty(Row.InstalledVersion)
-            ? Row.InstalledVersion!
-            : (Row.CatalogVersion is { Length: > 0 } v ? v : "—");
+        // Список всегда показывает версию каталога, поэтому установленная названа словом.
+        public string VersionText
+        {
+            get
+            {
+                string catalog = Row.CatalogVersion ?? "";
+                if (!IsInstalled) return catalog.Length > 0 ? catalog : "—";
+                string installed = Row.InstalledVersion ?? "";
+                if (installed.Length == 0) return catalog.Length > 0 ? $"в каталоге {catalog}" : "—";
+                return catalog.Length > 0 && catalog != installed
+                    ? $"установлена {installed}, в каталоге {catalog}"
+                    : $"установлена {installed}";
+            }
+        }
 
-        public string SizeText => Row.CatalogSizeText is { Length: > 0 } s ? s : "—";
+        public string SizeText => Row.SetSizeText;
 
         public string PackageIdText => Row.App.AlternativeId is { Length: > 0 } wid
             ? wid
@@ -116,6 +130,23 @@ namespace Ven4Tools.ViewModels
         public bool ShowLaunchButton => Row.CanLaunch && !IsReinstalling;
         public bool ShowInstallButton => !IsInstalled && !IsReinstalling;
         public bool ShowInstalledActions => IsInstalled && !IsReinstalling;
+
+        // Та же причина, что блокирует строку в списке; пусто — надпись скрыта.
+        public string InstallBlockedReason =>
+            Row.InstallBlockedReason is { Length: > 0 } reason ? reason
+            : Row.JustInstalled && !IsInstalled ? "Только что установлено. Обновите каталог, чтобы программа определилась."
+            : IsInstalled && NoOfflineSource ? "Офлайн-режим: установщика нет в кэше, переустановить нечем."
+            : "";
+
+        // В офлайне доступность строки «неизвестна» и не блокирует, а установка откажет уже
+        // ПОСЛЕ удаления: переустановка оставила бы человека без программы.
+        private bool NoOfflineSource =>
+            OfflineService.IsOffline &&
+            !(HashHelper.HasExpectedHash(Row.App.Sha256) && OfflineService.HasCachedInstaller(Row.AppId)) &&
+            !(!string.IsNullOrEmpty(Row.App.LocalInstallerPath) && System.IO.File.Exists(Row.App.LocalInstallerPath));
+
+        /// <summary>Из карточки что-то поставили или удалили — каталогу пора пересчитать строки.</summary>
+        public bool Changed { get; private set; }
 
         private bool _isBusy;
         public bool IsBusy
@@ -149,6 +180,7 @@ namespace Ven4Tools.ViewModels
         public RelayCommand InstallCommand { get; }
         public RelayCommand ReinstallCommand { get; }
         public RelayCommand UninstallCommand { get; }
+        public RelayCommand CancelCommand { get; }
         public RelayCommand TogglePinCommand { get; }
 
         private void RefreshCommands()
@@ -159,6 +191,32 @@ namespace Ven4Tools.ViewModels
             UninstallCommand.RaiseCanExecuteChanged();
         }
 
+        // Есть только на время самой установки: прерванное удаление оставило бы программу наполовину.
+        private CancellationTokenSource? _installCts;
+
+        public bool CanCancel => _installCts is { IsCancellationRequested: false };
+
+        private void RaiseCanCancelChanged()
+        {
+            OnPropertyChanged(nameof(CanCancel));
+            CancelCommand.RaiseCanExecuteChanged();
+        }
+
+        private void CancelInstall()
+        {
+            var cts = _installCts;
+            if (cts == null) return;
+            string question = IsReinstalling
+                ? "Прервать установку? Прежняя версия уже удалена, программа останется неустановленной."
+                : "Вы действительно хотите прервать установку?";
+            // Пока открыт вопрос, установка может закончиться — отменяем только ту же самую.
+            if (MessageBox.Show(question, "Подтверждение отмены",
+                    System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question) != System.Windows.MessageBoxResult.Yes
+                || !ReferenceEquals(_installCts, cts)) return;
+            cts.Cancel();
+            RaiseCanCancelChanged();
+        }
+
         private void RaiseInstallStateChanged()
         {
             OnPropertyChanged(nameof(IsInstalled));
@@ -167,115 +225,128 @@ namespace Ven4Tools.ViewModels
             OnPropertyChanged(nameof(ShowLaunchButton));
             OnPropertyChanged(nameof(ShowInstallButton));
             OnPropertyChanged(nameof(ShowInstalledActions));
+            OnPropertyChanged(nameof(InstallBlockedReason));
             RefreshCommands();
         }
 
-        private async Task InstallAsync()
-        {
-            // Тот же гейт занятости общего семафора, что перед установкой из каталога/
-            // истории/пина (см. CatalogViewModel.InstallSelectedAsync, HistoryTab,
-            // MainWindow.PinInstallBtn_Click) — раньше карточка молча ждала семафор
-            // без явного предупреждения пользователю.
-            if (Views.UiGuards.WarnIfInstallBusy()) return;
+        private Task InstallAsync() => RunExclusiveAsync(InstallCoreAsync);
 
-            IsBusy = true;
-            try
-            {
-                StatusText = "Установка...";
-                using var installService = new InstallationService();
-                var progress = new Progress<AppInstallProgress>(p => StatusText = p.Status);
-                await InstallationService.InstallSemaphore.WaitAsync();
-                try
-                {
-                    var result = await installService.InstallAppAsync(
-                        Row.App, new[] { "winget", "msstore" }, CancellationToken.None, progress,
-                        _installDrive, Row.PinnedVersion, _confirmPmInstall);
-                    if (result.Success)
-                    {
-                        Row.IsInstalled = true;
-                        StatusText = "✅ Установлено";
-                    }
-                    else
-                    {
-                        StatusText = $"❌ {result.Message}";
-                    }
-                }
-                finally
-                {
-                    InstallationService.InstallSemaphore.Release();
-                }
-            }
-            catch (Exception ex)
-            {
-                // Ловит и исключения из конструктора InstallationService/WaitAsync
-                // ДО захвата семафора — без внешнего try/finally IsBusy остался бы
-                // true навсегда, а кнопки карточки — залипшими.
-                StatusText = $"❌ {ex.Message}";
-            }
-            finally
-            {
-                IsBusy = false;
-                RaiseInstallStateChanged();
-            }
-        }
+        private Task UninstallAsync() => RunExclusiveAsync(async () => { await UninstallCoreAsync(); });
 
-        private async Task UninstallAsync()
-        {
-            // Тот же гейт, что и в InstallAsync: без него удаление молча вставало в
-            // очередь за чужой установкой (пачка каталога, обновление всего) и
-            // карточка минутами висела на «Удаление...». Переустановка при отказе
-            // здесь тоже останавливается — IsInstalled остаётся true.
-            if (Views.UiGuards.WarnIfInstallBusy()) return;
-
-            IsBusy = true;
-            try
-            {
-                StatusText = "Удаление...";
-                await InstallationService.InstallSemaphore.WaitAsync();
-                try
-                {
-                    var result = await AppUninstallService.UninstallAsync(Row.App.AlternativeId, Row.DisplayName);
-                    if (result.Ok)
-                    {
-                        Row.IsInstalled = false;
-                        Row.LaunchPath = null;
-                        StatusText = "✅ Удалено";
-                    }
-                    else
-                    {
-                        StatusText = "⚠ Не удалено";
-                        AppLogger.Write($"⚠ {Row.DisplayName}: не удалено — {result.Reason}");
-                    }
-                }
-                finally
-                {
-                    InstallationService.InstallSemaphore.Release();
-                }
-            }
-            catch (Exception ex)
-            {
-                StatusText = $"❌ {ex.Message}";
-            }
-            finally
-            {
-                IsBusy = false;
-                RaiseInstallStateChanged();
-            }
-        }
-
+        // Удаление и установка — под одним захватом семафора: раньше между ними мог
+        // вклиниться другой установщик, и программа оставалась удалённой.
         private async Task ReinstallAsync()
         {
             IsReinstalling = true;
             try
             {
-                await UninstallAsync();
-                if (!IsInstalled) await InstallAsync();
+                await RunExclusiveAsync(async () =>
+                {
+                    if (await UninstallCoreAsync()) await InstallCoreAsync();
+                });
             }
             finally
             {
                 IsReinstalling = false;
                 RaiseInstallStateChanged();
             }
+        }
+
+        private async Task RunExclusiveAsync(Func<Task> action)
+        {
+            // Тот же гейт занятости общего семафора, что перед установкой из каталога/
+            // истории/пина: без него карточка молча ждала бы чужую установку.
+            if (Views.UiGuards.WarnIfInstallBusy()) return;
+
+            IsBusy = true;
+            try
+            {
+                await InstallationService.InstallSemaphore.WaitAsync();
+                try { await action(); }
+                finally { InstallationService.InstallSemaphore.Release(); }
+            }
+            catch (Exception ex)
+            {
+                // Ловит и исключения до захвата семафора: иначе IsBusy остался бы true,
+                // а кнопки карточки — залипшими.
+                StatusText = $"❌ {ex.Message}";
+                AppLogger.Write(ex, "AppCardViewModel");
+            }
+            finally
+            {
+                IsBusy = false;
+                RaiseInstallStateChanged();
+            }
+        }
+
+        private async Task InstallCoreAsync()
+        {
+            StatusText = "Установка...";
+            using var installService = new InstallationService();
+            using var cts = new CancellationTokenSource();
+            _installCts = cts;
+            RaiseCanCancelChanged();
+            var progress = new Progress<AppInstallProgress>(p => StatusText = p.Status);
+            (bool Success, string Message, AppInstallProgress Progress) result;
+            try
+            {
+                result = await installService.InstallAppAsync(
+                    Row.App, new[] { "winget", "msstore" }, cts.Token, progress,
+                    _installDrive, Row.PinnedVersion, _confirmPmInstall);
+            }
+            catch (OperationCanceledException) when (cts.IsCancellationRequested)
+            {
+                StatusText = "⏹️ Установка отменена";
+                AppLogger.Write($"⏹️ Установка {Row.DisplayName} прервана");
+                // Прерванный установщик мог успеть поставить — пусть каталог перепроверит.
+                InstalledAppsChanges.Bump();
+                Changed = true;
+                return;
+            }
+            finally
+            {
+                _installCts = null;
+                RaiseCanCancelChanged();
+            }
+            if (result.Success)
+            {
+                Changed = true;
+                Row.IsInstalled = true;
+                // Без пакета winget проверить установку нечем, и пересчёт снял бы отметку:
+                // карточка снова предлагала бы поставить только что поставленное.
+                if (string.IsNullOrEmpty(Row.App.AlternativeId)) Row.JustInstalled = true;
+                // Не «✅ Установлено» поверх всего: сюда входят и «нужна перезагрузка», и
+                // «не удалось подтвердить» — показываем то же, что список.
+                StatusText = result.Progress.Status;
+            }
+            else
+            {
+                StatusText = $"❌ {result.Message}";
+            }
+            // Карточку могли закрыть, не дождавшись: итог должен остаться в журнале и прийти уведомлением.
+            AppLogger.Write(result.Success
+                ? $"✅ {Row.DisplayName}: {result.Message}"
+                : $"❌ {Row.DisplayName}: {result.Message}");
+            InstallNotice.Show(Row.DisplayName, result.Success, result.Message);
+        }
+
+        private async Task<bool> UninstallCoreAsync()
+        {
+            StatusText = "Удаление...";
+            string name = await InstalledAppsService.FindRegistryNameAsync(Row.App.AlternativeId) ?? Row.DisplayName;
+            var result = await AppUninstallService.UninstallAsync(Row.App.AlternativeId, name);
+            if (!result.Ok)
+            {
+                StatusText = "⚠ Не удалено";
+                AppLogger.Write($"⚠ {Row.DisplayName}: не удалено — {result.Reason}");
+                return false;
+            }
+            Changed = true;
+            Row.IsInstalled = false;
+            Row.JustInstalled = false;
+            Row.LaunchPath = null;
+            StatusText = "✅ Удалено";
+            return true;
         }
 
         // Изменения строки, актуальные для карточки, и какие собственные свойства
@@ -293,6 +364,11 @@ namespace Ven4Tools.ViewModels
                     OnPropertyChanged(nameof(VersionText));
                     OnPropertyChanged(nameof(ShowInstallButton));
                     OnPropertyChanged(nameof(ShowInstalledActions));
+                    RefreshCommands();
+                    break;
+                case nameof(AppRowViewModel.Availability):
+                case nameof(AppRowViewModel.JustInstalled):
+                    OnPropertyChanged(nameof(InstallBlockedReason));
                     RefreshCommands();
                     break;
                 case nameof(AppRowViewModel.CanLaunch):

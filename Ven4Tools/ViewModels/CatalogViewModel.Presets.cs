@@ -235,19 +235,28 @@ namespace Ven4Tools.ViewModels
                 var doc = Newtonsoft.Json.Linq.JObject.Parse(json);
                 var ids = doc["app_ids"]?.ToObject<List<string>>() ?? doc["apps"]?.ToObject<List<string>>() ?? new List<string>();
 
-                int matched = 0, skipped = 0;
+                int matched = 0, missing = 0;
+                var unavailable = new List<string>();
                 foreach (var id in ids)
                 {
                     var row = Apps.FirstOrDefault(a => a.AppId == id);
                     // Тот же guard, что у ApplyPreset/ImportPresetByCode: недоступную или
                     // только что установленную строку отмечать нельзя (чекбокс всё равно
                     // IsEnabled=False), иначе IsSelected разойдётся с фактической выбираемостью.
-                    if (row != null && row.IsSelectable) { row.IsSelected = true; matched++; } else skipped++;
+                    if (row == null) missing++;
+                    else if (row.IsSelectable) { row.IsSelected = true; matched++; }
+                    else unavailable.Add(row.DisplayName);
                 }
-                Log($"📥 Импорт: отмечено {matched}, не найдено в каталоге: {skipped}");
-                if (skipped > 0)
-                    MessageBox.Show($"Отмечено: {matched}\nНе найдено в текущем каталоге: {skipped}", "Импорт завершён",
-                        MessageBoxButton.OK, MessageBoxImage.Information);
+                Log($"📥 Импорт: отмечено {matched}, не найдено в каталоге: {missing}, недоступно для выбора: {unavailable.Count}");
+                if (missing > 0 || unavailable.Count > 0)
+                {
+                    // Недоступные и только что установленные в каталоге есть — называем их отдельно.
+                    string text = $"Отмечено: {matched}\nНе найдено в текущем каталоге: {missing}";
+                    if (unavailable.Count > 0)
+                        text += Environment.NewLine + $"Сейчас нельзя отметить: {unavailable.Count}" + Environment.NewLine +
+                                string.Join(", ", unavailable);
+                    MessageBox.Show(text, "Импорт завершён", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
             }
             catch (Exception ex)
             {

@@ -1,8 +1,6 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
 using Ven4Tools.Models;
 using Ven4Tools.Services;
 
@@ -26,8 +24,7 @@ namespace Ven4Tools.ViewModels
                 if (SetField(ref _selectedDisk, value) && value != null)
                 {
                     SelectedInstallDrive = value.Name + "\\";
-                    UpdateDiskSpaceInfo();
-                    _ = UpdateSpaceStatusAsync();
+                    UpdateSpaceStatus();
                 }
             }
         }
@@ -36,6 +33,7 @@ namespace Ven4Tools.ViewModels
         {
             try
             {
+                string? current = SelectedDisk?.Name;
                 string systemDrive = Path.GetPathRoot(Environment.SystemDirectory)?.TrimEnd('\\') ?? "C:";
                 var drives = DriveInfo.GetDrives()
                     .Where(d => d.DriveType == DriveType.Fixed && d.IsReady)
@@ -46,9 +44,9 @@ namespace Ven4Tools.ViewModels
                 AvailableDisks.Clear();
                 foreach (var d in drives) AvailableDisks.Add(d);
 
-                var systemDisk = drives.FirstOrDefault(d => d.Name == systemDrive);
-                SelectedDisk = systemDisk ?? drives.FirstOrDefault();
-                UpdateDiskSpaceInfo();
+                SelectedDisk = drives.FirstOrDefault(d => d.Name == current)
+                    ?? drives.FirstOrDefault(d => d.Name == systemDrive)
+                    ?? drives.FirstOrDefault();
             }
             catch (Exception ex) { Log($"⚠️ Ошибка получения списка дисков: {ex.Message}"); }
         }
@@ -65,28 +63,18 @@ namespace Ven4Tools.ViewModels
             catch (Exception ex) { Log($"⚠️ Ошибка обновления информации о диске: {ex.Message}"); }
         }
 
-        private async Task UpdateSpaceStatusAsync()
+        private void UpdateSpaceStatus()
         {
             try
             {
-                var selected = Apps.Where(a => a.IsSelected).ToList();
-                using var sem = new SemaphoreSlim(5);
-                long totalRequired = 0;
-                var lockObj = new object();
-
-                await Task.WhenAll(selected.Select(async row =>
+                // Размеры уже сняла проверка доступности; недоступное ставиться не будет.
+                var selected = Apps.Where(a => a.IsSelected && a.IsSelectable).ToList();
+                if (selected.Count == 0)
                 {
-                    await sem.WaitAsync();
-                    try
-                    {
-                        var result = await _availabilityChecker.CheckAppAvailabilityWithSize(row.App);
-                        long mb = result.Status == AvailabilityChecker.AvailabilityStatus.Available
-                            ? result.SizeMB
-                            : InstallSizeDefaults.UnknownSizeMB;
-                        lock (lockObj) { totalRequired += mb; }
-                    }
-                    finally { sem.Release(); }
-                }));
+                    UpdateDiskSpaceInfo();
+                    return;
+                }
+                long totalRequired = RequiredMegabytes(selected);
 
                 string disk = SelectedInstallDrive.TrimEnd('\\');
                 var drive = new DriveInfo(disk);
@@ -100,5 +88,8 @@ namespace Ven4Tools.ViewModels
             }
             catch (Exception ex) { Log($"⚠️ Ошибка проверки места: {ex.Message}"); }
         }
+
+        internal static long RequiredMegabytes(System.Collections.Generic.IEnumerable<AppRowViewModel> rows) =>
+            rows.Sum(r => r.AvailableSizeMB > 0 ? r.AvailableSizeMB : InstallSizeDefaults.UnknownSizeMB);
     }
 }

@@ -15,6 +15,11 @@ namespace Ven4Tools.Services
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "Ven4Tools", "presets.json");
 
+        /// <summary>Файл пресетов заменён целиком (снапшот, импорт настроек): показанный список устарел.</summary>
+        public static event Action? Changed;
+
+        public static void NotifyReplaced() => Changed?.Invoke();
+
         public static Task<List<Preset>> LoadAsync() => Task.FromResult(LoadLocal() ?? new());
 
         // Все изменяющие методы: LoadLocal() == null — файл не прочитан, писать нельзя
@@ -53,7 +58,11 @@ namespace Ven4Tools.Services
         /// Возвращает false, если запись на диск не удалась.
         /// </summary>
         public static Task<bool> ReplaceAllAsync(List<Preset> presets)
-            => Task.FromResult(SaveLocal(presets));
+        {
+            bool ok = SaveLocal(presets);
+            if (ok) NotifyReplaced();
+            return Task.FromResult(ok);
+        }
 
         public static Task<bool> UpdateAsync(Preset preset)
         {

@@ -38,7 +38,10 @@ namespace Ven4Tools.Views.Tabs
             new("Feedback Hub",            "Microsoft.WindowsFeedbackHub",   "app", "safe",     "Сбор отзывов для Microsoft."),
             new("Maps",                    "Microsoft.WindowsMaps",          "app", "safe",     "Карты Windows."),
             new("Voice Recorder",          "Microsoft.WindowsSoundRecorder", "app", "safe",     "Запись звука."),
-            new("Groove Music",            "Microsoft.ZuneMusic",            "app", "safe",     "Медиаплеер Windows — заменён приложением Media Player."),
+            // Один и тот же пакет: в Windows 10 — старый Groove Music, в Windows 11 — сам Media Player.
+            Environment.OSVersion.Version.Build >= 22000
+                ? new("Media Player",      "Microsoft.ZuneMusic",            "app", "moderate", "Проигрыватель музыки и видео Windows 11. Удаляйте, если пользуетесь другим проигрывателем.")
+                : new("Groove Music",      "Microsoft.ZuneMusic",            "app", "safe",     "Медиаплеер Windows — заменён приложением Media Player."),
             new("Movies & TV",             "Microsoft.ZuneVideo",            "app", "safe",     "Видеоплеер UWP."),
             new("Phone Link",              "Microsoft.YourPhone",            "app", "safe",     "Синхронизация с Android. Можно убрать если не используете."),
             new("Clipchamp",               "Clipchamp.Clipchamp",            "app", "safe",     "Видеоредактор Microsoft."),

@@ -40,7 +40,8 @@ namespace Ven4Tools.Services
         // пока пользователь не установит патчи.
         private int _lastNotifiedCount = -1;
 
-        public static int AvailableCount { get; private set; }
+        /// <summary>Число патчей; -1 — проверки ещё не было или она не удалась.</summary>
+        public static int AvailableCount { get; private set; } = -1;
         public static event Action? CountChanged;
 
         public WindowsUpdateBackgroundService(WindowsUpdateService? service = null)
@@ -97,7 +98,12 @@ namespace Ven4Tools.Services
             }
 
             var result = await _service.SearchAsync(ct);
-            if (!result.Success) return;
+            if (!result.Success)
+            {
+                // «Патчей нет» после сбоя уже не правда; найденные раньше патчи остаются.
+                if (AvailableCount == 0) SetCount(-1);
+                return;
+            }
 
             SetCount(result.Items.Count);
 
@@ -189,7 +195,7 @@ namespace Ven4Tools.Services
 
         // Только для тестов: xUnit по умолчанию не гарантирует порядок между классами,
         // а AvailableCount — static на весь процесс. Без сброса тесты влияли бы друг на друга.
-        internal static void CountChangedResetForTests() => AvailableCount = 0;
+        internal static void CountChangedResetForTests() => AvailableCount = -1;
 
         public void Dispose()
         {

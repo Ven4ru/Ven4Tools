@@ -22,6 +22,8 @@ public sealed class AvailabilityCheckerRegionTests
         Id = "User.test-app",
         DisplayName = "Test App",
         InstallerUrls = new List<string> { TestUrl },
+        // Без хеша установка ссылку пропускает, поэтому и доступной она не считается.
+        Sha256 = new string('a', 64),
         RegionNote = regionNote
     };
 
@@ -50,6 +52,29 @@ public sealed class AvailabilityCheckerRegionTests
 
         Assert.Equal(AvailabilityChecker.AvailabilityStatus.Available, status);
     }
+
+    [Fact]
+    public async Task СсылкаБезХеша_НеСчитаетсяДоступной()
+    {
+        using var checker = CheckerReturning(request =>
+            Response(request.RequestUri!, HttpStatusCode.OK, "application/octet-stream"));
+        var app = AppWithUrl();
+        app.Sha256 = "";
+
+        var (status, _) = await checker.CheckAppAvailabilityWithSize(app);
+
+        Assert.NotEqual(AvailabilityChecker.AvailabilityStatus.Available, status);
+    }
+
+    [Theory]
+    [InlineData("9NKSQGP7F2NH", true)]
+    [InlineData("XP89DCGQ3K6VLD", true)]
+    [InlineData("AB89DCGQ3K6VLD", false)]
+    [InlineData("Mozilla.Firefox", false)]
+    [InlineData("rustdesk", false)]
+    [InlineData("9nksqgp7f2nh", false)]
+    public void IdМагазина_Распознаётся(string id, bool expected) =>
+        Assert.Equal(expected, AvailabilityChecker.IsStoreId(id));
 
     [Fact]
     public async Task Код451_ВсегдаRegionBlocked_ДажеБезСноски()

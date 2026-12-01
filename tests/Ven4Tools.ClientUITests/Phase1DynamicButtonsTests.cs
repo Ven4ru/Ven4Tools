@@ -114,10 +114,10 @@ namespace Ven4Tools.ClientUITests
 
             var search = s.MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("txtSearch"));
             Assert.IsNotNull(search, "Не найдено поле поиска.");
-            // "windirstat" уже проверялось на choco в предыдущем прогоне — здесь берём
-            // реальный пакет, который есть именно в winget, но не в каталоге Ven4Tools:
-            // "everything" уже в каталоге, возьмём "sysinternals-suite" маловероятный в каталоге.
-            const string query = "hwinfo";
+            // Пакет должен быть в winget, но не в каталоге: если поиск находит карточку каталога,
+            // клиент подсказок не показывает. Прежний «hwinfo» со временем попал в каталог,
+            // и тест всегда пропускался.
+            const string query = "rainmeter";
             search!.Click();
             search.AsTextBox().Enter(query);
 

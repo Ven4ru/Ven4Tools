@@ -321,6 +321,7 @@ namespace Ven4Tools.Services
                     st.EarsRunOld = old?.Data as string;
                 }
                 _reg.Write(RunKey, EarsRunName, RegistryValueKind.String, cmd);
+                StartupItemsService.ClearDisabledMark(_reg, EarsRunName);
                 st.Ears = true;
                 Save(st);
             }
@@ -330,6 +331,26 @@ namespace Ven4Tools.Services
             // SW_SHOWNOACTIVATE (4) — как показывает себя сама программа ушек.
             if (!UnelevatedLauncher.TryStart(dst, args, show: 4))
                 AppLogger.Write("⚠️ Ушки Венчика не запустились сейчас — появятся после следующего входа в Windows");
+        }
+
+        /// <summary>Автозапуск ушек выключен в «Автозагрузке» или Диспетчере задач.</summary>
+        public bool EarsAutostartOff => StartupItemsService.IsRunDisabled(_reg, EarsRunName);
+
+        /// <summary>
+        /// Ушки включены, но программу или запись автозапуска убрал деинсталлятор лаунчера (данные
+        /// оставили) — вернуть. Так же чинит себя «Свой Пуск» (<see cref="StartMenuService.RefreshCopyIfStale"/>).
+        /// </summary>
+        public void RestoreEarsIfMissing()
+        {
+            try
+            {
+                // Выключены в «Автозагрузке» — человек так решил, сами не запускаем.
+                if (!Current.Ears || BrokenBackup != null || !EarsAvailable || EarsAutostartOff) return;
+                if (File.Exists(EarsInstallPath) && _reg.Read(RunKey, EarsRunName) != null) return;
+                AppLogger.Write("Ушки Венчика: программы или записи автозапуска нет — возвращаю");
+                EnableEars(AppliedTheme);
+            }
+            catch (Exception ex) { AppLogger.Write("⚠️ Ушки Венчика: не восстановлены — " + ex.Message); }
         }
 
         public void DisableEars()

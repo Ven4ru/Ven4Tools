@@ -48,6 +48,9 @@
                     <Run Text="  ·  Размер: "/>
                     <Run Text="{Binding SizeText, Mode=OneWay}"/>
                 </TextBlock>
+                <TextBlock x:Name="txtInstallBlocked" Text="{Binding InstallBlockedReason, Mode=OneWay}" Foreground="{DynamicResource StatusWarning}"
+                           FontSize="11" Margin="0,8,0,0" TextWrapping="Wrap"
+                           Visibility="{Binding InstallBlockedReason, Mode=OneWay, Converter={StaticResource StringToVis}}"/>
                 <TextBlock Text="{Binding StatusText}" Foreground="{DynamicResource TextSecondary}"
                            FontSize="11" Margin="0,8,0,0" TextWrapping="Wrap"/>
             </StackPanel>
@@ -74,6 +77,10 @@
                     Command="{Binding UninstallCommand}"
                     ToolTip="После подтверждения удалит приложение с компьютера."
                     Visibility="{Binding ShowInstalledActions, Converter={StaticResource BoolToVis}}"/>
+            <Button x:Name="btnCancelInstall" Content="Отмена" Height="32" Margin="0,0,0,8"
+                    Command="{Binding CancelCommand}"
+                    ToolTip="Прервёт идущую установку."
+                    Visibility="{Binding CanCancel, Converter={StaticResource BoolToVis}}"/>
             <Button Height="32" Margin="0" Command="{Binding TogglePinCommand}" ToolTip="{Binding PinTooltip}"
                     Background="Transparent" BorderThickness="1">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">

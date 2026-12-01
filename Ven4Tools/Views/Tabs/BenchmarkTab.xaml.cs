@@ -21,6 +21,7 @@ namespace Ven4Tools.Views.Tabs
             Loaded += (_, _) => TabInitGuard.RunOnce(
                 ref _initialized, _viewModel.InitializeAsync,
                 "BenchmarkTab.InitializeAsync");
+            Loaded += (_, _) => TabInitGuard.Run(_viewModel.RefreshOnShowAsync, "BenchmarkTab.RefreshOnShowAsync");
         }
     }
 }

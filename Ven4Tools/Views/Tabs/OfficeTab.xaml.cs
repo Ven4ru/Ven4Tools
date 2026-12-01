@@ -22,6 +22,8 @@ namespace Ven4Tools.Views.Tabs
             InitializeComponent();
             DataContext = _viewModel;
             _viewModel.GoToActivation += () => GoToActivation?.Invoke();
+            // Без «только один раз»: кнопка самой вкладки отправляет удалять Office в «Параметры».
+            Loaded += (_, _) => TabInitGuard.RunSync(_viewModel.RefreshOnShow, "OfficeTab.RefreshOnShow");
         }
     }
 }

@@ -19,7 +19,8 @@ namespace Ven4Tools.ViewModels
         public bool HasSelection => SelectedApps.Count > 0;
 
         /// <summary>Суммарный размер загрузки по набору: «≈ 233 МБ», «≈ 233 МБ и 2 без размера».</summary>
-        public string SelectionTotalText => DescribeTotal(SelectedApps.Select(a => a.CatalogSizeText));
+        public string SelectionTotalText => DescribeTotal(
+            SelectedApps.Where(a => a.IsSelectable).Select(a => a.CatalogSizeText));
 
         /// <summary>Код набора вида <c>V4T:id,id</c> — тот же формат, что принимает «Набор с сайта».</summary>
         public string SelectionCode => SitePresetService.BuildCode(

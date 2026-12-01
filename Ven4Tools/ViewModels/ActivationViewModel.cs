@@ -258,7 +258,10 @@ namespace Ven4Tools.ViewModels
                     bool hasProducts = output.Contains("SKU ID") || output.Contains("LICENSE NAME");
                     if (!hasProducts)
                     {
-                        SetOfficeStatusOnUI("❓ Office не обнаружен", null);
+                        // Microsoft 365 со входом по учётной записи OSPP.VBS не показывает,
+                        // а раздел «Office» его видит — спрашиваем тот же источник.
+                        bool officeFound = new OfficeInstallationService().Detect().Kind != OfficeInstallationKind.NotFound;
+                        SetOfficeStatusOnUI(officeFound ? "⚠️ Статус неизвестен" : "❓ Office не обнаружен", null);
                         return;
                     }
 

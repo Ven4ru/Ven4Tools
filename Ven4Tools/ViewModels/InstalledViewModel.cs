@@ -192,7 +192,7 @@ namespace Ven4Tools.ViewModels
                 OnPropertyChanged(nameof(SelectAllState));
                 bool check = value == true;
                 foreach (var app in DisplayedApps)
-                    if (app.CanAct && app.HasUpdate)
+                    if (app.CanAct && IsCountedUpdate(app))
                         app.IsSelected = check;
                 RecomputeCanActOnSelection();
             }
@@ -223,7 +223,7 @@ namespace Ven4Tools.ViewModels
 
         private void RecomputeSelectAllState()
         {
-            var visible = DisplayedApps.Where(a => a.HasUpdate && a.CanAct).ToList();
+            var visible = DisplayedApps.Where(a => IsCountedUpdate(a) && a.CanAct).ToList();
             if (visible.Count == 0)
             {
                 _selectAllState = false;

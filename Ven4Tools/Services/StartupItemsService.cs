@@ -88,6 +88,30 @@ namespace Ven4Tools.Services
         internal static bool IsApprovedEnabled(byte[]? data) =>
             data == null || data.Length == 0 || (data[0] & 1) == 0;
 
+        private const string ApprovedRun = ApprovedRoot + @"\Run";
+
+        /// <summary>
+        /// Запись HKCU\Run выключена отметкой в «Автозагрузке» или Диспетчере задач: в автозапуске
+        /// она есть, но Windows её не запустит.
+        /// </summary>
+        internal static bool IsRunDisabled(IThemeRegistry registry, string name)
+        {
+            try { return registry.Read(ApprovedRun, name)?.Data is byte[] mark && !IsApprovedEnabled(mark); }
+            catch (Exception ex)
+            {
+                AppLogger.Write($"[Автозагрузка] Отметка «{name}» не прочитана: {ex.Message}");
+                return false;
+            }
+        }
+
+        /// <summary>Снять отметку «выключено»: программу включают заново, а одной записи Run для этого мало.</summary>
+        internal static void ClearDisabledMark(IThemeRegistry registry, string name)
+        {
+            if (!IsRunDisabled(registry, name)) return;
+            try { registry.Delete(ApprovedRun, name); }
+            catch (Exception ex) { AppLogger.Write($"[Автозагрузка] Отметка «{name}» не снята: {ex.Message}"); }
+        }
+
         /// <summary>
         /// Значение StartupApproved в том виде, в каком его пишет Диспетчер задач:
         /// 12 байт, первый 02 (включено) или 03 (выключено); у выключенной — время

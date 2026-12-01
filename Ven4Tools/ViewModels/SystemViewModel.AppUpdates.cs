@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Ven4Tools.Services;
 
@@ -19,31 +20,28 @@ namespace Ven4Tools.ViewModels
 
         private async Task RunCheckUpdatesAsync()
         {
-            if (IsCheckingUpdates) return;
+            if (IsCheckingUpdates || Views.UiGuards.WarnIfOffline()) return;
 
             IsCheckingUpdates = true;
             UpdatesLogText = "⏳ Проверка...";
             try
             {
-                var (code, raw) = await WingetRunner.RunAsync(
-                    $"upgrade --include-unknown --source winget {WingetArgs.NonInteractiveLine}",
-                    TimeSpan.FromMinutes(3));
-
-                var upgradable = ParseUpgradableRows(raw);
-
-                // -1 — синтетический код «winget вообще не отработал» (не найден, не
-                // запустился, убит по таймауту), тот же признак, что разбирают
-                // «Установленные». Пустой вывод в этом случае раньше читался как
-                // «обновлений нет», и пользователь получал зелёное «всё актуально».
-                if (code == -1 && upgradable.Count == 0)
+                // Тот же источник, что у «Обзора», уведомления и «Установленных»: число везде одно.
+                // Сбой winget (любой код ошибки без таблицы) — «не проверено», а не «всё актуально».
+                bool checkedOk = await AvailableUpdates.RefreshAsync();
+                int count = AvailableUpdates.Count;
+                if (!checkedOk)
                 {
-                    UpdatesLogText = "⚠ Не удалось проверить обновления: winget не найден или не ответил вовремя";
+                    UpdatesLogText = "⚠ Не удалось проверить обновления: winget не найден или не ответил";
                     AppLogger.Write("⚠ Проверка обновлений winget не выполнена: winget не отработал");
                 }
-                else if (upgradable.Count > 0)
+                else if (count > 0)
                 {
-                    UpdatesLogText = $"🔔 Доступно обновлений: {upgradable.Count}\n\n" + string.Join("\n", upgradable);
-                    AppLogger.Write($"🔔 Доступно обновлений winget: {upgradable.Count}");
+                    var lines = AvailableUpdates.Entries.Select(e => $"{e.Name}: {e.Version} → {e.Available}").ToList();
+                    int unreadable = AvailableUpdates.UnreadableCount;
+                    if (unreadable > 0) lines.Add($"… и ещё: {unreadable}");
+                    UpdatesLogText = $"🔔 Доступно обновлений: {count}\n\n" + string.Join("\n", lines);
+                    AppLogger.Write($"🔔 Доступно обновлений winget: {count}");
                 }
                 else
                 {

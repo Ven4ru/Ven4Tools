@@ -147,17 +147,21 @@ namespace Ven4Tools.Services
             var lines = new List<SensorLine>();
             foreach (var disk in s.GroupBy(x => x.DeviceName))
             {
-                // «Warning/Critical Temperature» — пороги из паспорта диска, а не показание.
-                float? t = disk.Where(x => x.Kind == SensorKind.Temperature && x.Value != null
-                                           && !x.Name.Contains("Warning", StringComparison.OrdinalIgnoreCase)
-                                           && !x.Name.Contains("Critical", StringComparison.OrdinalIgnoreCase))
-                               .OrderBy(x => x.Name.StartsWith("Composite", StringComparison.OrdinalIgnoreCase) ? 0
-                                           : x.Name.Equals("Temperature", StringComparison.OrdinalIgnoreCase) ? 1 : 2)
-                               .Select(x => x.Value).FirstOrDefault();
+                float? t = DiskTemperature(disk);
                 if (t != null) lines.Add(new SensorLine(disk.Key.Trim(), Deg(t.Value)));
             }
             return lines.Count == 0 ? null : new SensorCard(Tr("Диски"), lines);
         }
+
+        /// <summary>Температура одного диска — одна и та же в «Диагностике» и в оверлее.</summary>
+        internal static float? DiskTemperature(IEnumerable<RawSensor> disk) =>
+            // «Warning/Critical Temperature» — пороги из паспорта диска, а не показание.
+            disk.Where(x => x.Kind == SensorKind.Temperature && x.Value != null
+                            && !x.Name.Contains("Warning", StringComparison.OrdinalIgnoreCase)
+                            && !x.Name.Contains("Critical", StringComparison.OrdinalIgnoreCase))
+                .OrderBy(x => x.Name.StartsWith("Composite", StringComparison.OrdinalIgnoreCase) ? 0
+                            : x.Name.Equals("Temperature", StringComparison.OrdinalIgnoreCase) ? 1 : 2)
+                .Select(x => x.Value).FirstOrDefault();
 
         private static SensorCard? BuildBoard(List<RawSensor> s)
         {

@@ -63,6 +63,18 @@ public class AutoUpdateServiceTests
     }
 
     [Fact]
+    public void ПропущенноеОбновление_НеПопадаетВОбновление()
+    {
+        var entries = AutoUpdateService.ParseUpgrades(RussianOutput);
+
+        var (targets, skipped) = AutoUpdateService.SelectTargets(
+            entries, System.Array.Empty<string>(), e => e.Id == "7zip.7zip");
+
+        Assert.Equal(new[] { "Mozilla.Firefox" }, targets.Select(t => t.Id));
+        Assert.Equal(new[] { "7zip.7zip" }, skipped);
+    }
+
+    [Fact]
     public void СписокИсключений_РазбираетсяИзТекстаНастроек()
     {
         var ids = AutoUpdateService.ParseExcluded("Mozilla.Firefox\r\n  7zip.7zip, mozilla.firefox ; \"кавычки\" Git.Git");

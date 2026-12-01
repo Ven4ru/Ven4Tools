@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.Concurrent;
 using System.Linq;
 using System.Net.Http;
@@ -106,7 +107,8 @@ namespace Ven4Tools.Services
             // Офлайн: сеть не трогаем, отвечаем только по локальному кэшу
             if (OfflineService.IsOffline)
             {
-                if (OfflineService.HasCachedInstaller(app.Id))
+                // Без SHA256 установка кэш не берёт.
+                if (HashHelper.HasExpectedHash(app.Sha256) && OfflineService.HasCachedInstaller(app.Id))
                     return (AvailabilityStatus.Available, OfflineService.GetCachedInstallerSizeMB(app.Id));
                 return (AvailabilityStatus.Unknown, 0);
             }
@@ -117,7 +119,10 @@ namespace Ven4Tools.Services
 
             // Ключ кэша — итоговый идентификатор, чтобы смена AlternativeId
             // корректно обесценивала прежнюю запись
-            string cacheKey = wingetId;
+            // Ссылки и хеш — тоже часть источника: без них своя ссылка из диалога до пяти
+            // минут показывала прежний ответ.
+            string cacheKey = string.Join("|", (app.InstallerUrls ?? new List<string>())
+                .Prepend(app.ChocoId ?? "").Prepend(app.Sha256 ?? "").Prepend(wingetId));
 
             if (cache.TryGetValue(cacheKey, out var cached) && DateTime.Now - cached.Timestamp < cacheDuration)
                 return (cached.Status, cached.SizeMB);
@@ -133,7 +138,9 @@ namespace Ven4Tools.Services
                 foreach (var url in app.InstallerUrls)
                 {
                     var urlResult = await GetUrlInfo(url, hasRegionNote);
-                    if (urlResult.Status == AvailabilityStatus.Available)
+                    // Ссылку без SHA256 установка пропускает (InstallationService.DirectDownload):
+                    // ответ сервера ещё не значит, что программу можно поставить.
+                    if (urlResult.Status == AvailabilityStatus.Available && HashHelper.HasExpectedHash(app.Sha256))
                     {
                         result = urlResult;
                         break;
@@ -163,6 +170,12 @@ namespace Ven4Tools.Services
                     result = chocoResult;
             }
 
+            // Установка берёт кэш первым и без офлайн-режима: пропавший интернет не делает
+            // недоступным то, что уже скачано.
+            if (result.Status != AvailabilityStatus.Available && HashHelper.HasExpectedHash(app.Sha256) && app.Id is { Length: > 0 } &&
+                OfflineService.HasCachedInstaller(app.Id))
+                result = (AvailabilityStatus.Available, OfflineService.GetCachedInstallerSizeMB(app.Id));
+
             CacheResult(cacheKey, new AppAvailabilityResult { Status = result.Status, SizeMB = result.SizeMB });
             return result;
         }
@@ -185,25 +198,35 @@ namespace Ven4Tools.Services
                 if (!CommandLineGuard.ValidateId(appId))
                     return (AvailabilityStatus.Unavailable, 0);
 
-                var (exitCode, output) = await WingetRunner.RunAsync(
-                    WingetArgs.Query("show", "--id", appId, "--exact", "--source", "winget"));
-
-                bool success = exitCode == 0 &&
-                               (output.Contains("Version", StringComparison.OrdinalIgnoreCase) ||
-                                output.Contains("Found", StringComparison.OrdinalIgnoreCase) ||
-                                output.Contains("Версия", StringComparison.OrdinalIgnoreCase) ||
-                                output.Contains("Найдено", StringComparison.OrdinalIgnoreCase));
-
-                if (success)
+                // Магазин Microsoft — второй источник установки, а проверялся только winget:
+                // программы с ID магазина (WhatsApp, 9NKSQGP7F2NH) были «недоступны» всегда.
+                string[] sources = IsStoreId(appId) ? new[] { "winget", "msstore" } : new[] { "winget" };
+                foreach (string source in sources)
                 {
-                    long size = ParseWingetSize(output);
-                    return (AvailabilityStatus.Available, size > 0 ? size : DefaultUnknownSizeMB);
+                    var (exitCode, output) = await WingetRunner.RunAsync(
+                        WingetArgs.Query("show", "--id", appId, "--exact", "--source", source));
+
+                    bool success = exitCode == 0 &&
+                                   (output.Contains("Version", StringComparison.OrdinalIgnoreCase) ||
+                                    output.Contains("Found", StringComparison.OrdinalIgnoreCase) ||
+                                    output.Contains("Версия", StringComparison.OrdinalIgnoreCase) ||
+                                    output.Contains("Найдено", StringComparison.OrdinalIgnoreCase));
+
+                    if (success)
+                    {
+                        long size = ParseWingetSize(output);
+                        return (AvailabilityStatus.Available, size > 0 ? size : DefaultUnknownSizeMB);
+                    }
                 }
             }
             catch (Exception ex) { AppLogger.Write($"[AvailabilityChecker] winget show ошибка для {appId}: {ex.Message}"); }
 
             return (AvailabilityStatus.Unavailable, 0);
         }
+
+        /// <summary>ID магазина Microsoft: 12 заглавных букв и цифр без точки (9NKSQGP7F2NH) или 14 с «XP» в начале.</summary>
+        internal static bool IsStoreId(string id) =>
+            (id.Length == 12 || id.Length == 14 && id.StartsWith("XP", StringComparison.Ordinal)) && id.All(c => c is >= 'A' and <= 'Z' or >= '0' and <= '9');
 
         // internal, а не private: разбор зависит от культуры потока, а поймать это
         // можно только тестом, который сам подменяет CurrentCulture на ru-RU.

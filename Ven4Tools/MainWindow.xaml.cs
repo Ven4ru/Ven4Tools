@@ -70,7 +70,8 @@ namespace Ven4Tools
             FitToWorkArea();
             // Три числа, как пишутся версии релизов: «6.5.1», а не «6.5.1.0».
             txtSidebarVersion.Text = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "—";
-            MotionService.Enabled = Environment.GetEnvironmentVariable("VEN4TOOLS_REDUCE_MOTION") != "1";
+            MotionService.Enabled = Environment.GetEnvironmentVariable("VEN4TOOLS_REDUCE_MOTION") != "1"
+                                    && !ProfileService.Current.ReduceMotion;
             Loaded += (_, _) => MotionService.FadeIn(this);
 
             // Контроллеры создаются до проверки прав: окно уже показано, а XAML-события
@@ -78,12 +79,16 @@ namespace Ven4Tools
             _globalLog = new GlobalLogController(lstGlobalLog);
             _mascot    = new MascotController(imgMascot);
             _pins      = new PinsStripController(pnlPins, wrapPins, this,
-                             () => _catalogTab?.SelectedInstallDrive ?? "C:\\");
+                             () => _catalogTab?.SelectedInstallDrive
+                                   ?? System.IO.Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\",
+                             () => _catalogTab?.RefreshInstalledIfChanged());
             // Именованный обработчик — отписываемся в OnClosed. Источник изменения —
             // либо сама полоса (снятие пина), либо кнопка 📌 в открытой карточке
             // приложения (AppCardViewModel.TogglePinCommand) — у карточки нет прямой
             // ссылки на _pins, только на общий сервис.
             PinnedAppsService.Changed += OnPinsChanged;
+            // «Параноидальный режим» меняет индикатор связи, а события сети при этом нет.
+            ProfileService.Changed += OnProfileChanged;
             _drop      = new InstallerDropHandler(this, pnlDropOverlay,
                              app => _catalogTab?.AddLocalInstallerApp(app));
             _tray      = new TrayIconController(Dispatcher, ShowFromTray, ForceExit);
@@ -221,6 +226,8 @@ namespace Ven4Tools
         private void OnConnectivityChanged(bool online) =>
             Dispatcher.Invoke(() => UpdateTabVisibility());
 
+        private void OnProfileChanged() => Dispatcher.BeginInvoke(UpdateConnectionIndicator);
+
         private void OnPinsChanged() => Dispatcher.Invoke(() => _pins.Refresh());
 
         private void OnWindowsUpdateCountChanged() => Dispatcher.Invoke(() =>
@@ -237,6 +244,7 @@ namespace Ven4Tools
             ConnectivityMonitor.StatusChanged -= OnConnectivityChanged;
             WindowsUpdateBackgroundService.CountChanged -= OnWindowsUpdateCountChanged;
             PinnedAppsService.Changed -= OnPinsChanged;
+            ProfileService.Changed -= OnProfileChanged;
             ThemeService.ThemeChanged -= OnThemeChanged;
             _tray.UnregisterNotifier();
             _activeTasksTimer?.Stop();
@@ -382,6 +390,12 @@ namespace Ven4Tools
                 text = "Принудительный офлайн";
                 brushKey = "StatusWarning";
             }
+            else if (ProfileService.Current.ParanoidMode)
+            {
+                // В этом режиме связь не опрашивается, «доступен» было бы выдумкой.
+                text = "Связь не проверяется";
+                brushKey = "TextSecondary";
+            }
             else if (!online && onlineForced)
             {
                 text = "Онлайн-режим принудительно";
@@ -508,6 +522,17 @@ namespace Ven4Tools
             Show();
             WindowState = WindowState.Normal;
             Activate();
+        }
+
+        /// <summary>
+        /// Лаунчер просит закрыть клиент (обновление, перенос, починка). Обычное закрытие при
+        /// «Сворачивать в трей» только прячет окно, и согласие человека срывалось по таймауту.
+        /// Об идущей установке спрашивает сам выход.
+        /// </summary>
+        internal void CloseByLauncher()
+        {
+            if (ProfileService.Current.MinimizeToTray && _tray.IsAvailable) ForceExit();
+            else Close();
         }
 
         private void ForceExit()

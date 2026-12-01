@@ -165,8 +165,13 @@ namespace Ven4Tools.Services
                     return await InstallFromLocalAsync(app, appProgress, progress, installDrive, outcomeCheckId, baseline, token);
 
                 // ── Offline cache ──────────────────────────────────────────────
-                var cacheResult = await InstallFromCacheAsync(app, appProgress, progress, installDrive, outcomeCheckId, baseline, token);
-                if (cacheResult != null) return cacheResult.Value;
+                // Выбранную версию умеет ставить только winget: в кэше, по прямой ссылке и в
+                // Chocolatey лежит последняя, и раньше она ставилась молча вместо выбранной.
+                if (version == null)
+                {
+                    var cacheResult = await InstallFromCacheAsync(app, appProgress, progress, installDrive, outcomeCheckId, baseline, token);
+                    if (cacheResult != null) return cacheResult.Value;
+                }
 
                 // ── Строгий офлайн без кэша — прекращаем ────────────────────────
                 if (OfflineService.IsOffline)
@@ -266,9 +271,16 @@ namespace Ven4Tools.Services
             {
                 token.ThrowIfCancellationRequested();
 
+                if (version != null && srcId != SourceOrderSettings.Winget)
+                {
+                    Log($"⏭ {app.DisplayName}: выбрана версия {version}, этот источник ставит только последнюю — пропущен");
+                    failures.Record(srcId, "ставит только последнюю версию");
+                    continue;
+                }
+
                 // Занятый Windows Installer (чужая установка или остатки прошлой) раньше
                 // сразу давал 1618 — теперь сначала ждём его освобождения.
-                await InstallerLockGuard.WaitForMsiFreeAsync(LogToBoth, token);
+                bool msiWasFree = await InstallerLockGuard.WaitForMsiFreeAsync(LogToBoth, token);
                 var sourceStartedUtc = DateTime.UtcNow;
 
                 var attempt = srcId switch
@@ -287,7 +299,8 @@ namespace Ven4Tools.Services
 
                 // Источник не справился (в том числе прерван сторожем или по тайм-ауту):
                 // его зависший MSI не должен держать блокировку для следующих программ.
-                await InstallerLockGuard.ReleaseLeftoversAsync(sourceStartedUtc, InstallerLockGuard.LeftoverGrace, LogToBoth);
+                if (InstallerLockGuard.MayReleaseLeftovers(msiWasFree, attempt.FailureDetail))
+                    await InstallerLockGuard.ReleaseLeftoversAsync(sourceStartedUtc, InstallerLockGuard.LeftoverGrace, LogToBoth);
             }
 
             // Все источники исчерпаны — терминальная неудача цепочки. Сверяем с

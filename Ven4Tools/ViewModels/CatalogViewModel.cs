@@ -40,10 +40,10 @@ namespace Ven4Tools.ViewModels
         private CatalogLoaderService? _catalogLoader;
         private readonly AvailabilityChecker _availabilityChecker = new();
         private readonly InstalledAppsService _installedAppsService = new();
-        private readonly FavoritesService _favoritesService = new();
+        private FavoritesService _favoritesService = new();
         private InstallationService? _installService;
         private readonly VersionTrackingService _versionTracker = new();
-        private readonly IgnoredUpdatesService _ignoredUpdatesService = new();
+        private IgnoredUpdatesService _ignoredUpdatesService = new();
         private readonly string[] _wingetSources = { "winget", "msstore" };
         private readonly CancellationTokenSource _availabilityCts = new();
 
@@ -114,6 +114,7 @@ namespace Ven4Tools.ViewModels
                 // вызова кнопки могли оставаться закэшированно enabled/disabled.
                 InstallSelectedCommand.RaiseCanExecuteChanged();
                 CancelInstallCommand.RaiseCanExecuteChanged();
+                RefreshCatalogCommand.RaiseCanExecuteChanged();
             }
         }
         public string SelectedInstallDrive { get; private set; } = "C:\\";
@@ -136,8 +137,7 @@ namespace Ven4Tools.ViewModels
             });
 
             // «Пропустить это обновление» — глушит уведомление только для той версии,
-            // которая доступна сейчас (VersionOptions[1] — первая реальная версия,
-            // нулевой элемент — «Последняя»). Когда выйдет более новая, сохранённая
+            // которая доступна сейчас (UpdateVersion). Когда выйдет более новая, сохранённая
             // версия перестанет совпадать и оранжевая метка вернётся сама.
             ToggleIgnoreUpdateCommand = new RelayCommand(p =>
             {
@@ -150,7 +150,7 @@ namespace Ven4Tools.ViewModels
                 }
                 else
                 {
-                    string? latest = row.VersionOptions.Count > 1 ? row.VersionOptions[1] : null;
+                    string? latest = row.UpdateVersion;
                     if (latest == null) return;
                     _ignoredUpdatesService.Ignore(row.AppId, latest);
                     row.IsUpdateIgnored = true;
@@ -198,7 +198,8 @@ namespace Ven4Tools.ViewModels
             RefreshAvailabilityCommand = RelayCommand.FromAsync(async _ => await RefreshAvailabilityAsync(),
                 _ => !_isCheckingAvailability);
 
-            RefreshCatalogCommand = RelayCommand.FromAsync(async _ => await RefreshCatalogAsync());
+            // Во время установки список не пересобирается: активная кнопка молча ничего не делала.
+            RefreshCatalogCommand = RelayCommand.FromAsync(async _ => await RefreshCatalogAsync(), _ => !IsInstalling);
             // forceReload: повтор обязан заново обратиться к источникам в любом случае —
             // кнопку нажимают из-за уже показанной заглушки, и переиспользовать то, что
             // лежит в памяти, было бы для неё бессмысленно.
@@ -240,6 +241,13 @@ namespace Ven4Tools.ViewModels
             // AppRowViewModel.RefreshThemeBrushes). Отписки нет намеренно:
             // экземпляр ViewModel каталога один на весь сеанс приложения.
             ThemeService.ThemeChanged += OnThemeChanged;
+            PresetService.Changed += () => Application.Current?.Dispatcher.BeginInvoke(() =>
+                _ = RefreshPresetsAsync().ContinueWith(
+                    t => AppLogger.Write(t.Exception!, "Ошибка фоновой загрузки пресетов"),
+                    TaskContinuationOptions.OnlyOnFaulted));
+            ProfileExportService.Imported += apps =>
+                Application.Current?.Dispatcher.BeginInvoke(() => ApplyImportedSettings(apps));
+            AvailableUpdates.Changed += OnAvailableUpdatesChanged;
         }
 
         /// <summary>

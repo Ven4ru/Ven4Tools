@@ -29,7 +29,13 @@ namespace Ven4Tools.Services
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "Ven4Tools", "pending_install.json"));
 
-        public sealed record Pending(IReadOnlyList<string> AppIds, string? InstallDrive, DateTime StartedUtc);
+        public sealed record Pending(IReadOnlyList<string> AppIds, string? InstallDrive, DateTime StartedUtc)
+        {
+            /// <summary>Выбранные версии по Id; программы с «Последней» сюда не входят.</summary>
+            public IReadOnlyDictionary<string, string> Versions { get; init; } = new Dictionary<string, string>();
+        }
+
+        private Pending? _loaded;
 
         private readonly string _path;
         private readonly object _gate = new();
@@ -37,7 +43,8 @@ namespace Ven4Tools.Services
         public PendingInstallQueue(string path) => _path = path;
 
         /// <summary>Начало пачки: что предстоит установить.</summary>
-        public void Begin(IEnumerable<string> appIds, string? installDrive)
+        /// <param name="versions">Выбранные версии по Id: без них продолжение поставило бы последние.</param>
+        public void Begin(IEnumerable<string> appIds, string? installDrive, IReadOnlyDictionary<string, string>? versions = null)
         {
             lock (_gate)
             {
@@ -45,7 +52,8 @@ namespace Ven4Tools.Services
                 {
                     AppIds = appIds.Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
                     InstallDrive = installDrive,
-                    StartedUtc = DateTime.UtcNow
+                    StartedUtc = DateTime.UtcNow,
+                    Versions = versions is { Count: > 0 } ? new Dictionary<string, string>(versions) : null
                 });
             }
         }
@@ -90,8 +98,28 @@ namespace Ven4Tools.Services
                     Delete();
                     return null;
                 }
-                return new Pending(ids, model.InstallDrive, model.StartedUtc);
+                // Файл доступен на запись обычному процессу: версия проходит ту же проверку,
+                // что и перед запуском winget. Файл прежнего клиента поля Versions не имеет.
+                var versions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var (id, version) in model.Versions ?? new Dictionary<string, string>())
+                    if (ids.Contains(id, StringComparer.OrdinalIgnoreCase) && CommandLineGuard.ValidateId(version))
+                        versions[id] = version;
+
+                _loaded = new Pending(ids, model.InstallDrive, model.StartedUtc) { Versions = versions };
+                return _loaded;
             }
+        }
+
+        /// <summary>
+        /// Версии для задания, которое продолжает прочитанную очередь: сравнивается сам список
+        /// из <see cref="Load"/>, поэтому другое задание с теми же программами их не получит.
+        /// </summary>
+        public IReadOnlyDictionary<string, string> VersionsFor(IReadOnlyList<string> appIds)
+        {
+            lock (_gate)
+                return _loaded != null && ReferenceEquals(_loaded.AppIds, appIds)
+                    ? _loaded.Versions
+                    : new Dictionary<string, string>();
         }
 
         private FileModel? Read()
@@ -147,6 +175,7 @@ namespace Ven4Tools.Services
             public List<string> AppIds { get; set; } = new();
             public string? InstallDrive { get; set; }
             public DateTime StartedUtc { get; set; }
+            public Dictionary<string, string>? Versions { get; set; }
         }
     }
 }

@@ -56,6 +56,7 @@ Unicode true
 !define REPO_URL    "https://github.com/Ven4ru/Ven4Tools"
 !define UNINST_KEY  "Software\Microsoft\Windows\CurrentVersion\Uninstall\Ven4Tools"
 !define RUN_KEY     "Software\Microsoft\Windows\CurrentVersion\Run"
+!define RUN_APPROVED_KEY "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
 ; Имя значения автозапуска совпадает с тем, что пишет сам лаунчер
 ; (MainWindow.Settings.cs → SetAutostart), чтобы галка в трее и установщик
 ; управляли одной и той же записью реестра.
@@ -168,8 +169,14 @@ LangString NAME_SecChoco     ${LANG_ENGLISH} "Install Chocolatey (optional)"
 LangString NAME_UninstallLink ${LANG_RUSSIAN} "Удалить ${APP_NAME}"
 LangString NAME_UninstallLink ${LANG_ENGLISH} "Uninstall ${APP_NAME}"
 
-LangString TEXT_RemoveData ${LANG_RUSSIAN} "Удалить пользовательские данные?$\r$\n$\r$\nБудут удалены: логи, настройки и сохранённая сессия.$\r$\nПапка: ${DATA_DIR}$\r$\n$\r$\nПеред этим оформление Windows из «Персонализации» (тема панели задач, ушки, «Свой Пуск», курсоры, обои, звуки) вернётся, каким было до Ven4Tools — Windows может спросить разрешение.$\r$\n$\r$\nПапка клиента Ven4Tools, если она находится вне этой папки (по умолчанию — в %LOCALAPPDATA%\Programs\Ven4Tools, у установок до версии 3.12 — в «Документах»), не удаляется — её можно удалить кнопкой «Удалить клиент» в лаунчере до деинсталляции."
-LangString TEXT_RemoveData ${LANG_ENGLISH} "Delete user data?$\r$\n$\r$\nThis removes logs, settings and the saved session.$\r$\nFolder: ${DATA_DIR}$\r$\n$\r$\nBefore that, the Windows look changed in Personalization (taskbar theme, ears, Venchik's Start, cursors, wallpaper, sounds) is restored to how it was before Ven4Tools — Windows may ask for permission.$\r$\n$\r$\nThe Ven4Tools client folder, if it is outside this folder (by default it is in %LOCALAPPDATA%\Programs\Ven4Tools, or in Documents for installs made before version 3.12), is not removed — you can remove it with the “Uninstall client” button in the launcher before uninstalling."
+LangString TEXT_RemoveData ${LANG_RUSSIAN} "Удалить пользовательские данные?$\r$\n$\r$\nБудут удалены: логи, настройки, сохранённая сессия, записи для возврата «Очистки» и кэш установщиков.$\r$\nПапка: ${DATA_DIR}$\r$\n$\r$\nПеред этим оформление Windows из «Персонализации» (тема панели задач, ушки, «Свой Пуск», курсоры, обои, звуки) вернётся, каким было до Ven4Tools — Windows может спросить разрешение.$\r$\n$\r$\nПапка клиента Ven4Tools, если она находится вне этой папки (по умолчанию — в %LOCALAPPDATA%\Programs\Ven4Tools, у установок до версии 3.12 — в «Документах»), не удаляется — её можно удалить кнопкой «Удалить клиент» в лаунчере до деинсталляции."
+LangString TEXT_RemoveData ${LANG_ENGLISH} "Delete user data?$\r$\n$\r$\nThis removes logs, settings, the saved session, Cleanup restore records and the installer cache.$\r$\nFolder: ${DATA_DIR}$\r$\n$\r$\nBefore that, the Windows look changed in Personalization (taskbar theme, ears, Venchik's Start, cursors, wallpaper, sounds) is restored to how it was before Ven4Tools — Windows may ask for permission.$\r$\n$\r$\nThe Ven4Tools client folder, if it is outside this folder (by default it is in %LOCALAPPDATA%\Programs\Ven4Tools, or in Documents for installs made before version 3.12), is not removed — you can remove it with the “Uninstall client” button in the launcher before uninstalling."
+
+LangString TEXT_RevertFailed ${LANG_RUSSIAN} "Оформление Windows из «Персонализации» вернуть не удалось или удалось не полностью: клиент не найден, запрос прав отклонён или произошла ошибка (код $0).$\r$\n$\r$\nПосле удаления данных вернуть его будет не по чему.$\r$\n$\r$\nУдалить данные всё равно?"
+LangString TEXT_RevertFailed ${LANG_ENGLISH} "The Windows look changed in Personalization was not restored, or not completely: the client was not found, the permission request was declined, or an error occurred (code $0).$\r$\n$\r$\nOnce the data is deleted, it can no longer be restored.$\r$\n$\r$\nDelete the data anyway?"
+
+LangString TEXT_ClientRunning ${LANG_RUSSIAN} "Клиент Ven4Tools ещё работает, закрыть его отсюда нельзя: он запущен от имени администратора.$\r$\n$\r$\nЗакройте клиент (в том числе значок в трее) и нажмите «Повторить».$\r$\n«Прервать» отменит удаление, «Пропустить» продолжит его с работающим клиентом."
+LangString TEXT_ClientRunning ${LANG_ENGLISH} "The Ven4Tools client is still running and cannot be closed from here: it runs as administrator.$\r$\n$\r$\nClose the client (including its tray icon) and choose Retry.$\r$\nAbort cancels the removal, Ignore continues with the client running."
 
 LangString TEXT_ExeBusy ${LANG_RUSSIAN} "Не удалось заменить файл лаунчера:$\r$\n$INSTDIR\${EXE_NAME}$\r$\n$\r$\nВозможно, лаунчер ещё работает (в том числе от имени администратора) или файл проверяет антивирус. Закройте Ven4Tools Launcher и запустите установку ещё раз."
 LangString TEXT_ExeBusy ${LANG_ENGLISH} "Could not replace the launcher file:$\r$\n$INSTDIR\${EXE_NAME}$\r$\n$\r$\nThe launcher may still be running (possibly as administrator), or an antivirus is scanning the file. Close Ven4Tools Launcher and run the setup again."
@@ -650,6 +657,8 @@ Section /o "$(NAME_SecAutorun)" SEC_AUTORUN
   ; Та же запись, которой управляет галка «Запускать при старте Windows»
   ; в трее лаунчера — конфликтов не будет.
   WriteRegStr HKCU "${RUN_KEY}" "${RUN_VALUE}" '"$INSTDIR\${EXE_NAME}"'
+  ; Отметка «выключено» от прежней установки (Диспетчер задач, «Автозагрузка») глушила бы новую запись.
+  DeleteRegValue HKCU "${RUN_APPROVED_KEY}" "${RUN_VALUE}"
 SectionEnd
 
 Section "$(NAME_SecWinget)" SEC_WINGET
@@ -739,13 +748,29 @@ Section "Uninstall"
   nsExec::Exec 'taskkill /f /im "${CLIENT_EXE}"'
   Pop $0
 
+  ; Клиент работает с правами администратора, и taskkill без них его не закрывает: он продолжал бы
+  ; писать в удаляемую папку. Просим закрыть; при тихом удалении (/S) — как раньше, продолжаем.
+  client_check:
+  Sleep 300
+  nsExec::ExecToStack 'cmd /c tasklist /FI "IMAGENAME eq ${CLIENT_EXE}" /NH /FO CSV | find /I "${CLIENT_EXE}"'
+  Pop $0
+  Pop $1
+  StrCmp $0 "0" 0 client_closed
+    MessageBox MB_ABORTRETRYIGNORE|MB_ICONEXCLAMATION "$(TEXT_ClientRunning)" /SD IDIGNORE IDRETRY client_check IDIGNORE client_closed
+    Abort
+  client_closed:
+
   ; Данные удаляются — сначала вернуть всю «Персонализацию» (тема панели задач, ушки, «Свой Пуск»,
   ; курсоры, обои, экран блокировки, звуки, заставка, их автозапуски), каким всё было до Ven4Tools.
   ; Откат делает клиент (нужны права администратора), лаунчер находит его по своим настройкам.
-  ; Не вышло (клиента нет, отказ в запросе прав) — удаление продолжается, причина в журнале лаунчера.
+  ; Не вышло (клиента нет, отказ в запросе прав) — спрашиваем, удалять ли данные; причина в журнале лаунчера.
   StrCmp $RemoveData "1" 0 revert_done
     IfFileExists "$INSTDIR\${EXE_NAME}" 0 revert_done
+      StrCpy $0 "3"
       ExecWait '"$INSTDIR\${EXE_NAME}" --revert-personalization' $0
+      StrCmp $0 "0" revert_done
+      MessageBox MB_YESNO|MB_ICONEXCLAMATION|MB_DEFBUTTON2 "$(TEXT_RevertFailed)" /SD IDYES IDYES revert_done
+        StrCpy $RemoveData "0"
   revert_done:
   ; «Ушки Венчика» («Персонализация» клиента) работают копией из профиля и стартуют автозапуском:
   ; без клиента выключить их было бы негде.

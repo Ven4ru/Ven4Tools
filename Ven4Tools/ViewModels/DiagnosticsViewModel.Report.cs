@@ -21,7 +21,11 @@ namespace Ven4Tools.ViewModels
             SetHealthBadgeBrush("TextSecondary");
             _lastRunHadCritical = false;
             _lastRunHadWarning = false;
+            _lastRunIncomplete = false;
+            _lastRunFindings.Clear();
+            HealthFindingsText = "";
             ShowPlaceholders = false;
+            int readFailures = SystemHealthService.ReadFailures;
 
             try
             {
@@ -30,6 +34,15 @@ namespace Ven4Tools.ViewModels
                 await RunWindowsUpdateCheckAsync();
                 await RunHardwareEventsCheckAsync();
                 await RefreshDiskHealthForBadgeAsync();
+                await RefreshMemoryTestResultAsync();
+                if (MemoryTestHasErrors)
+                {
+                    _lastRunHadCritical = true;
+                    _lastRunFindings.Add("🔴 «Проверка оперативной памяти»: найдены ошибки");
+                }
+
+                // Службы при сбое отдают пустой ответ, а не исключение.
+                if (SystemHealthService.ReadFailures != readFailures) _lastRunIncomplete = true;
 
                 if (_lastRunHadCritical)
                 {
@@ -41,11 +54,19 @@ namespace Ven4Tools.ViewModels
                     HealthBadgeText = "🟡 Есть на что посмотреть";
                     SetHealthBadgeBrush("StatusWarning");
                 }
+                else if (_lastRunIncomplete)
+                {
+                    HealthBadgeText = "⚪ Проверено не полностью";
+                    SetHealthBadgeBrush("TextSecondary");
+                }
                 else
                 {
                     HealthBadgeText = "🟢 Всё в порядке";
                     SetHealthBadgeBrush("StatusSuccess");
                 }
+                if (_lastRunIncomplete)
+                    _lastRunFindings.Add("⚪ Часть проверок не выполнена — подробности в разделах и в журнале");
+                HealthFindingsText = string.Join("\n", _lastRunFindings);
                 LastRunText = $"Последний запуск: {DateTime.Now:g}";
                 AppLogger.Write("🔍 Диагностика ПК выполнена");
             }
@@ -70,6 +91,12 @@ namespace Ven4Tools.ViewModels
                 sb.AppendLine();
                 sb.AppendLine("--- Датчики ---");
                 sb.AppendLine(SensorsReportText());
+                if (HealthFindingsText.Length > 0)
+                {
+                    sb.AppendLine();
+                    sb.AppendLine("--- Что нашлось ---");
+                    sb.AppendLine(HealthFindingsText);
+                }
                 sb.AppendLine();
                 sb.AppendLine("--- История перезагрузок и сбоев ---");
                 if (_lastRebootDiagnoses.Count == 0)

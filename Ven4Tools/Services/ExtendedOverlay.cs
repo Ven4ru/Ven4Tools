@@ -135,10 +135,7 @@ namespace Ven4Tools.Services
                 lines.Add(new OverlayLine(Tr("Корпус") + " " + string.Join(" · ", caseFans.Select(HardwareSnapshotBuilder.Rpm)), OverlayLineStyle.Dim));
 
             var disks = sensors.Where(x => x.Device == SensorDevice.Storage).GroupBy(x => x.DeviceName)
-                .Select(d => d.Where(x => x.Kind == SensorKind.Temperature && x.Value != null
-                                          && !x.Name.Contains("Warning", StringComparison.OrdinalIgnoreCase)
-                                          && !x.Name.Contains("Critical", StringComparison.OrdinalIgnoreCase))
-                              .Select(x => x.Value).FirstOrDefault())
+                .Select(d => HardwareSnapshotBuilder.DiskTemperature(d))
                 .Where(v => v != null).Select(v => HardwareSnapshotBuilder.Deg(v!.Value)).ToList();
             if (disks.Count > 0)
                 lines.Add(new OverlayLine(Tr("Диски") + " " + string.Join(" · ", disks), OverlayLineStyle.Dim));

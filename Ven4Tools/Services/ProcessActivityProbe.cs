@@ -87,6 +87,57 @@ namespace Ven4Tools.Services
             finally { CloseHandle(h); }
         }
 
+        /// <summary>
+        /// Ввод-вывод Windows Installer: MSI ставит его служба, она вне дерева winget, и долгая
+        /// честная установка иначе выглядела бы простоем.
+        /// </summary>
+        public static long MsiIoBytes()
+        {
+            long sum = 0;
+            try
+            {
+                foreach (var p in System.Diagnostics.Process.GetProcessesByName("msiexec"))
+                    using (p) sum += IoBytes(p.Id);
+            }
+            catch { }
+            return sum;
+        }
+
+        /// <summary>
+        /// Ввод-вывод служб, которые ставят MSIX: winget отдаёт им адрес пакета и ждёт молча, без
+        /// загрузки в свою папку и без хода в перенаправленном выводе (Teams на медленном канале).
+        /// Считается, только пока у winget нет установщика (и, у вызывающего, нет своей загрузки):
+        /// зависшему чужие обновления Windows и Store сошли бы за работу.
+        /// </summary>
+        public static long MsixIoBytes(int wingetPid)
+        {
+            long sum = 0;
+            try
+            {
+                if (TreeOf(wingetPid).Exists(pid => pid != wingetPid && !IsConsoleHost(pid))) return 0;
+                using var services = new System.Management.ManagementObjectSearcher(
+                    "SELECT ProcessId FROM Win32_Service WHERE State='Running' AND (Name='AppXSvc' OR Name='DoSvc')");
+                var pids = new HashSet<int>();
+                using var found = services.Get();
+                foreach (System.Management.ManagementObject s in found)
+                    using (s) pids.Add(Convert.ToInt32(s["ProcessId"]));
+                foreach (int pid in pids)
+                    if (pid > 0) sum += IoBytes(pid);
+            }
+            catch { }
+            return sum;
+        }
+
+        private static bool IsConsoleHost(int pid)
+        {
+            try
+            {
+                using var p = System.Diagnostics.Process.GetProcessById(pid);
+                return p.ProcessName.Equals("conhost", StringComparison.OrdinalIgnoreCase);
+            }
+            catch { return true; } // уже завершился
+        }
+
         private static long FolderBytes(string folder)
         {
             long sum = 0;
@@ -95,11 +146,32 @@ namespace Ven4Tools.Services
                 if (!Directory.Exists(folder)) return 0;
                 foreach (var f in new DirectoryInfo(folder).EnumerateFiles("*", SearchOption.AllDirectories))
                 {
-                    try { sum += f.Length; } catch { }
+                    // Перечисление каталога не знает размера файла, открытого на запись: там он обновится
+                    // только после закрытия, и растущая загрузка выглядела бы застывшей.
+                    try { f.Refresh(); sum += f.Length; } catch { }
                 }
             }
             catch { }
             return sum;
+        }
+
+        /// <summary>Размеры вложенных папок первого уровня; файлы в корне — под пустым именем.</summary>
+        public static Dictionary<string, long> FolderSizes(string folder)
+        {
+            var sizes = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                if (!Directory.Exists(folder)) return sizes;
+                var root = new DirectoryInfo(folder);
+                foreach (var d in root.EnumerateDirectories())
+                    sizes[d.Name] = FolderBytes(d.FullName);
+                foreach (var f in root.EnumerateFiles())
+                {
+                    try { f.Refresh(); sizes[""] = sizes.GetValueOrDefault("") + f.Length; } catch { }
+                }
+            }
+            catch { }
+            return sizes;
         }
 
         private const uint Th32csSnapProcess = 0x00000002;

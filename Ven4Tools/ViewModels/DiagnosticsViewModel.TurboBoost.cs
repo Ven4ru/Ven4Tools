@@ -93,6 +93,19 @@ namespace Ven4Tools.ViewModels
             try
             {
                 string name = TurboBoostModes.Name(option.Mode);
+                // Режим пишется и для сети, и для батареи: отличавшийся режим батареи называем
+                // до записи, а прежние значения остаются в журнале.
+                TurboBoostState before = await QueryTurboBoostStateAsync();
+                if (before.Ac is int acBefore && before.Dc is int dcBefore)
+                {
+                    // Режим «от батареи» powercfg отдаёт и без батареи — там спрашивать не о чем.
+                    if (dcBefore != acBefore && dcBefore != option.Mode && await Task.Run(BatteryHealthService.HasBattery) && MessageBox.Show(
+                            $"Сейчас от батареи действует другой режим: {Tr(TurboBoostModes.Name(dcBefore))}.\n\n" +
+                            $"Режим «{Tr(name)}» будет записан и для работы от сети, и для батареи. Продолжить?",
+                            "Turbo Boost", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                        return;
+                    AppLogger.Write($"⚡ Прежние режимы Turbo Boost: от сети — {TurboBoostModes.Name(acBefore)}, от батареи — {TurboBoostModes.Name(dcBefore)}");
+                }
                 await ApplyTurboBoostAsync(option.Mode);
                 await RefreshTurboBoostStatusAsync();
                 AppLogger.Write($"⚡ Режим Turbo Boost: {name}");

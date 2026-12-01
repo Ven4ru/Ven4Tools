@@ -187,8 +187,12 @@ namespace Ven4Tools.Services
                 if (record.Registry.Count == 0 && record.Services.Count == 0) return true;
 
                 all[tweakId] = record;
-                Save(all);
-                return true;
+                // Не записалось (диск полон, файл занят) — твик без «Вернуть» не применяем.
+                if (Save(all)) return true;
+                AppLogger.Write($"⚠️ {Section}: «{tweakId}» не применён — запись для возврата не сохранилась.");
+                all.Remove(tweakId);
+                _owners?.Reconcile(OwnerPrefix, all.Keys.Select(Owner));
+                return false;
             }
         }
 
@@ -237,7 +241,16 @@ namespace Ven4Tools.Services
                 ok &= RestoreValue(state, _owners?.Original(state.Path, state.Name));
             }
             foreach (var state in services)
+            {
+                // Ту же службу отключил ещё один твик: включить её сейчас значило бы снять и его
+                // правку. Службу вернёт последний из них — по самому раннему «как было».
+                if (HandOverService(tweakId, record.AppliedUtc, state))
+                {
+                    AppLogger.Write($"[{Section}] Службу «{state.Name}» держит ещё один применённый твик — она останется отключённой, пока не возвращён и он.");
+                    continue;
+                }
                 ok &= await _system.SetServiceStartModeAsync(state.Name, state.StartMode, ct);
+            }
 
             if (ok)
             {
@@ -249,6 +262,35 @@ namespace Ven4Tools.Services
                 }
             }
             return ok;
+        }
+
+        /// <summary>
+        /// true — службу держит запись другого твика. Если она снята позже этой, ей передаётся
+        /// здешнее «как было»: файлы прежних версий хранили там уже отключённую службу.
+        /// </summary>
+        private bool HandOverService(string tweakId, DateTime appliedUtc, ServiceState state)
+        {
+            lock (_gate)
+            {
+                var all = Load(out bool readable);
+                if (!readable) return false;
+                bool held = false, changed = false;
+                foreach (var (id, other) in all)
+                {
+                    if (string.Equals(id, tweakId, StringComparison.OrdinalIgnoreCase)) continue;
+                    // Файл лежит в профиле: держателем считается только твик, который эту службу и правда меняет.
+                    if (!DebloatTweakExecutor.KnownChangesOf(id).Services.Contains(state.Name, StringComparer.OrdinalIgnoreCase)) continue;
+                    foreach (var theirs in other.Services.Where(s => string.Equals(s.Name, state.Name, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        held = true;
+                        if (appliedUtc >= other.AppliedUtc || theirs.StartMode == state.StartMode) continue;
+                        theirs.StartMode = state.StartMode;
+                        changed = true;
+                    }
+                }
+                // Передать не удалось — лучше вернуть службу сейчас, чем потерять «как было».
+                return held && (!changed || Save(all));
+            }
         }
 
         /// <summary>
@@ -310,15 +352,17 @@ namespace Ven4Tools.Services
             }
         }
 
-        private void Save(Dictionary<string, UndoRecord> all)
+        private bool Save(Dictionary<string, UndoRecord> all)
         {
             try
             {
                 FileHelper.WriteAllTextAtomic(_path, JsonSerializer.Serialize(all, new JsonSerializerOptions { WriteIndented = true }));
+                return true;
             }
             catch (Exception ex)
             {
                 AppLogger.Write($"[Очистка] Записи отката не сохранены: {ex.Message}");
+                return false;
             }
         }
 

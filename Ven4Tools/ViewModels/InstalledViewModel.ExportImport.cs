@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using Ven4Tools.Services;
@@ -41,7 +43,7 @@ namespace Ven4Tools.ViewModels
 
         private async Task RunImportAsync()
         {
-            if (IsImporting) return;
+            if (IsImporting || Views.UiGuards.WarnIfOffline()) return;
 
             var dlg = new Microsoft.Win32.OpenFileDialog
             {
@@ -66,6 +68,7 @@ namespace Ven4Tools.ViewModels
             if (rpOutcome == Views.RestorePointOutcome.Cancelled) return;
 
             IsImporting = true;
+            bool reload = false;
             AppLogger.Write($"📥 Импорт из {System.IO.Path.GetFileName(dlg.FileName)}...");
             AppLogger.Write("⏳ Это может занять несколько минут...");
             await InstallationService.InstallSemaphore.WaitAsync();
@@ -74,32 +77,33 @@ namespace Ven4Tools.ViewModels
                 // Успех определяется кодом выхода, а не поиском подстрок
                 // «успешно»/«successfully» в выводе — проект принципиально не передаёт
                 // --locale en-US, поэтому winget печатает на языке системы.
-                // Таймаут явный и длинный — как у «Обновить всё» (RunStreamingAsync, 45 мин).
-                // По умолчанию RunAsync ждёт 120 с: импорт ставит пакеты один за другим и
-                // почти всегда дольше, а по таймауту дерево winget убивается прямо посреди
-                // установки очередного пакета, и итог показывался как «winget не отработал».
-                var (code, output) = await WingetRunner.RunAsync(
-                    $"import -i \"{dlg.FileName}\" {WingetArgs.ModifyLine}", TimeSpan.FromMinutes(45));
-                var exit = DescribeWingetExitCode(code);
+                // Срока на весь импорт нет: winget ставит пакеты один за другим, и прерывает его
+                // сторож простоя. Общий предел растёт с размером списка.
+                var packages = WingetImportFile.Read(dlg.FileName);
+                var before = new InstalledAppsService();
+                await before.RefreshAsync();
+                var outcome = await WingetGuardedRun.RunAsync(
+                    WingetArgs.Modify("import", "-i", dlg.FileName), AppLogger.Write,
+                    WingetImportFile.HardLimit(packages.Count), CancellationToken.None);
+                int code = outcome.ExitCode;
 
-                if (exit.Success)
-                    AppLogger.Write(exit.Reboot
+                if (outcome.Ok)
+                    AppLogger.Write(outcome.Reboot
                         ? "✅ Импорт завершён (для части пакетов требуется перезагрузка)"
                         : "✅ Импорт завершён");
                 // code == -1 — синтетический признак «winget вообще не отработал»
                 else if (code == -1)
                     AppLogger.Write("⚠ Импорт не выполнен: winget не отработал (причина — в логе выше)");
                 else
-                {
-                    AppLogger.Write($"⚠ Импорт завершён с ошибками: {exit.Reason}");
-                    string? lastLine = output.Trim().Split('\n')
-                        .LastOrDefault(l => !string.IsNullOrWhiteSpace(l))?.Trim();
-                    if (!string.IsNullOrEmpty(lastLine)) AppLogger.Write($"   winget: {lastLine}");
-                }
+                    AppLogger.Write($"⚠ Импорт завершён с ошибками: {outcome.Reason}");
+
+                if (code != -1 && before.IsLoaded)
+                    await FinishImportAsync(packages.Where(p => !before.MayBeInstalled(p.Id)).ToList());
 
                 // Обновляем список, если winget реально отработал: при частичной неудаче
                 // часть пакетов всё равно установлена, и список обязан это отразить.
-                if (code != -1) await LoadAppsAsync();
+                reload = code != -1;
+                if (reload) InstalledAppsChanges.Bump();
             }
             catch (Exception ex) { AppLogger.Write($"❌ Ошибка импорта: {ex.Message}"); }
             finally
@@ -107,6 +111,43 @@ namespace Ven4Tools.ViewModels
                 InstallationService.InstallSemaphore.Release();
                 IsImporting = false;
             }
+            // После освобождения: список ждёт ответа winget об обновлениях, установкам мешать незачем.
+            if (reload) await LoadAppsAsync();
+        }
+
+        /// <summary>
+        /// Итог импорта по факту: что из новых программ встало, а не вставшее — один повтор по
+        /// одной (Windows Installer был занят, установщик не работает от имени администратора).
+        /// </summary>
+        private static async Task FinishImportAsync(List<WingetImportFile.Package> added)
+        {
+            int failed = 0;
+            bool repeatLogged = false;
+            foreach (var package in added)
+            {
+                bool ok = (await InstalledAppsService.QuerySinglePackageAsync(package.Id)).Installed;
+                string reason = "недопустимый идентификатор пакета";
+                if (!ok && CommandLineGuard.ValidateId(package.Id) && CommandLineGuard.ValidateId(package.Source))
+                {
+                    if (!repeatLogged) AppLogger.Write("🔁 Повтор в конце импорта: ставим по одной то, что не встало");
+                    repeatLogged = true;
+                    var outcome = await WingetGuardedRun.RunPackageAsync(
+                        "install", package.Id, package.Id, package.Version is { Length: > 0 } version && CommandLineGuard.ValidateId(version)
+                            ? new[] { "--source", package.Source, "--version", version }
+                            : new[] { "--source", package.Source }, AppLogger.Write, CancellationToken.None);
+                    ok = outcome.Ok;
+                    reason = outcome.Reason;
+                }
+                if (!ok)
+                {
+                    failed++;
+                    AppLogger.Write($"⚠ {package.Id}: {reason}");
+                }
+                await WingetHistory.RecordAsync(package.Id, package.Id, Models.HistoryEntry.ImportSource, ok, reason);
+            }
+            AppLogger.Write(failed == 0
+                ? $"📥 Импорт: новых программ {added.Count}"
+                : $"📥 Импорт: новых программ {added.Count - failed}, не встало {failed}");
         }
     }
 }

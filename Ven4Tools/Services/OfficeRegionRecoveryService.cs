@@ -39,32 +39,93 @@ namespace Ven4Tools.Services
             public string? GeoNation { get; set; }
         }
 
+        private static readonly IThemeRegistry _registry = new WindowsThemeRegistry();
+
+        /// <summary>Итог возврата региона: маркера нет, вернули всё, вернули не всё.</summary>
+        public enum RestoreResult { NoMarker, Restored, Partial }
+
         /// <summary>
-        /// Сохраняет исходные значения региона на диск ДО подмены. Запись атомарная
+        /// Читает текущий регион и сохраняет его на диск ДО подмены. Запись атомарная
         /// (temp+rename): именно этот маркер должен пережить hard-kill, а обрыв посреди
         /// голого WriteAllText оставил бы битый файл и лишил бы восстановление смысла.
         /// </summary>
-        /// <returns>false — маркер не записан: подменять регион нельзя, его не вернуть после сбоя.</returns>
-        public static bool Save(string? officeCC, string? geoName, string? geoNation)
+        /// <returns>false — подменять регион нельзя: маркер не записан, прежний регион ещё
+        /// не возвращён или текущие значения не прочитались.</returns>
+        public static bool SaveCurrent() => SaveCurrent(BackupPath, _registry);
+
+        internal static bool SaveCurrent(string path, IThemeRegistry registry)
         {
             try
             {
+                // Маркер остался от прошлой установки: в реестре сейчас подменённый US, и новый
+                // маркер записал бы его как «было». Сначала возвращаем; не вышло — не начинаем.
+                if (File.Exists(path) && Restore(path, registry) == RestoreResult.Partial)
+                {
+                    AppLogger.Write("⚠️ Регион после прошлой установки Office ещё не возвращён — новая подмена не начата");
+                    return false;
+                }
+
+                // Ошибка чтения — не «значения не было»: откат тогда удалил бы настоящее значение.
                 var backup = new RegionBackup
                 {
-                    OfficeCC  = officeCC,
-                    GeoName   = geoName,
-                    GeoNation = geoNation
+                    OfficeCC  = registry.Read(OfficeEcsKey, "CountryCode")?.Data.ToString(),
+                    GeoName   = registry.Read(GeoKey, "Name")?.Data.ToString(),
+                    GeoNation = registry.Read(GeoKey, "Nation")?.Data.ToString()
                 };
-                FileHelper.WriteAllTextAtomic(BackupPath, JsonConvert.SerializeObject(backup));
+                FileHelper.WriteAllTextAtomic(path, JsonConvert.SerializeObject(backup));
                 return true;
             }
             catch (Exception ex) { AppLogger.Write($"⚠️ Сохранение маркера региона: {ex.Message}"); return false; }
         }
 
-        /// <summary>Удаляет маркер: регион уже возвращён штатным путём.</summary>
-        public static void Delete()
+        /// <summary>Возвращает регион из маркера. Маркер удаляется только после полного возврата.</summary>
+        public static RestoreResult Restore() => Restore(BackupPath, _registry);
+
+        internal static RestoreResult Restore(string path, IThemeRegistry registry)
         {
-            try { if (File.Exists(BackupPath)) File.Delete(BackupPath); } catch { }
+            if (!File.Exists(path)) return RestoreResult.NoMarker;
+
+            RegionBackup? backup;
+            try { backup = JsonConvert.DeserializeObject<RegionBackup>(File.ReadAllText(path)); }
+            catch (JsonException) { backup = null; }
+            catch (Exception ex)
+            {
+                AppLogger.Write($"⚠️ Восстановление региона из маркера: {ex.Message}");
+                return RestoreResult.Partial;
+            }
+            if (backup == null)
+            {
+                // Читать нечего и в следующий раз будет нечего: откладываем файл, чтобы он
+                // не разбирался при каждом запуске.
+                AppLogger.Write("⚠️ Маркер региона повреждён, вернуть регион по нему нельзя — проверьте регион в параметрах Windows");
+                try { File.Move(path, path + ".bad", overwrite: true); } catch { }
+                return RestoreResult.NoMarker;
+            }
+
+            bool restored = RestoreValue(registry, OfficeEcsKey, "CountryCode", backup.OfficeCC);
+            restored &= RestoreValue(registry, GeoKey, "Name", backup.GeoName);
+            restored &= RestoreValue(registry, GeoKey, "Nation", backup.GeoNation);
+            if (!restored) return RestoreResult.Partial;
+
+            try { File.Delete(path); }
+            catch (Exception ex) { AppLogger.Write($"⚠️ Маркер региона не удалён: {ex.Message}"); }
+            return RestoreResult.Restored;
+        }
+
+        private static bool RestoreValue(IThemeRegistry registry, string key, string name, string? value)
+        {
+            try
+            {
+                if (value == null) registry.Delete(key, name);
+                else if (IsValidRegionValue(value)) registry.Write(key, name, RegistryValueKind.String, value);
+                else AppLogger.Write($"Невалидное значение региона ({name}): {value}");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Write($"⚠️ Восстановление региона ({name}): {ex.Message}");
+                return false;
+            }
         }
 
         /// <summary>
@@ -74,90 +135,12 @@ namespace Ven4Tools.Services
         /// </summary>
         public static bool Recover()
         {
-            try
-            {
-                if (!File.Exists(BackupPath)) return false;
-
-                var backup = JsonConvert.DeserializeObject<RegionBackup>(File.ReadAllText(BackupPath));
-                if (backup == null)
-                {
-                    Delete();
-                    return false;
-                }
-
-                // Маркер удаляется только после полного возврата: иначе при сбое записи
-                // второго шанса (следующий запуск) уже не было бы.
-                bool restored = true;
-                // Office CountryCode — те же ключи, что и при штатном восстановлении.
-                try
-                {
-                    using var key = Registry.CurrentUser.OpenSubKey(OfficeEcsKey, writable: true);
-                    if (key != null)
-                    {
-                        if (backup.OfficeCC != null)
-                        {
-                            if (IsValidRegionValue(backup.OfficeCC))
-                                key.SetValue("CountryCode", backup.OfficeCC, RegistryValueKind.String);
-                            else
-                                AppLogger.Write($"Невалидное значение региона (OfficeCC): {backup.OfficeCC}");
-                        }
-                        else
-                            key.DeleteValue("CountryCode", throwOnMissingValue: false);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    restored = false;
-                    AppLogger.Write($"⚠️ Восстановление региона Office (CountryCode): {ex.Message}");
-                }
-
-                // Windows GeoID
-                try
-                {
-                    using var geo = Registry.CurrentUser.OpenSubKey(GeoKey, writable: true);
-                    if (geo != null)
-                    {
-                        if (backup.GeoName != null)
-                        {
-                            if (IsValidRegionValue(backup.GeoName))
-                                geo.SetValue("Name", backup.GeoName, RegistryValueKind.String);
-                            else
-                                AppLogger.Write($"Невалидное значение региона (GeoName): {backup.GeoName}");
-                        }
-                        else
-                            geo.DeleteValue("Name", throwOnMissingValue: false);
-
-                        if (backup.GeoNation != null)
-                        {
-                            if (IsValidRegionValue(backup.GeoNation))
-                                geo.SetValue("Nation", backup.GeoNation, RegistryValueKind.String);
-                            else
-                                AppLogger.Write($"Невалидное значение региона (GeoNation): {backup.GeoNation}");
-                        }
-                        else
-                            geo.DeleteValue("Nation", throwOnMissingValue: false);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    restored = false;
-                    AppLogger.Write($"⚠️ Восстановление региона Windows (Geo): {ex.Message}");
-                }
-
-                if (!restored)
-                {
-                    AppLogger.Write("⚠️ Регион после установки Office вернулся не полностью — повторю при следующем запуске");
-                    return true;
-                }
-                Delete();
+            var result = Restore();
+            if (result == RestoreResult.Restored)
                 AppLogger.Write("🔁 Регион восстановлен после аварийного завершения предыдущей установки Office");
-                return true;
-            }
-            catch (Exception ex)
-            {
-                AppLogger.Write($"⚠️ Восстановление региона из маркера: {ex.Message}");
-                return false;
-            }
+            else if (result == RestoreResult.Partial)
+                AppLogger.Write("⚠️ Регион после установки Office вернулся не полностью — повторю при следующем запуске");
+            return result != RestoreResult.NoMarker;
         }
 
         /// <summary>

@@ -352,35 +352,57 @@ namespace Ven4Tools.Services
         /// её категории, затем файлы, корзина и в самом конце DISM — он самый долгий.
         /// Отмены нет намеренно: прерывать DISM или cleanmgr посреди работы опаснее, чем дождаться.
         /// </summary>
-        public static async Task CleanAsync(IReadOnlyList<CleanupCategory> selected, IProgress<string>? progress)
+        /// <returns>Идентификаторы категорий, которые действительно отработали.</returns>
+        public static async Task<IReadOnlySet<string>> CleanAsync(IReadOnlyList<CleanupCategory> selected, IProgress<string>? progress)
         {
+            var cleaned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var handlers = selected.Where(c => c.Method == CleanupMethod.CleanMgr)
                 .SelectMany(c => c.CleanMgrHandlers).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             if (handlers.Count > 0)
             {
                 progress?.Report(Tr("Работает «Очистка диска» Windows…"));
-                await RunCleanMgrAsync(handlers).ConfigureAwait(false);
+                await TryStepAsync(async () =>
+                {
+                    var ran = await RunCleanMgrAsync(handlers).ConfigureAwait(false);
+                    foreach (CleanupCategory c in selected.Where(c => c.Method == CleanupMethod.CleanMgr && CleanMgrRan(c, ran)))
+                        cleaned.Add(c.Id);
+                }).ConfigureAwait(false);
             }
 
+            // Сбой одной категории не отменяет остальные — её просто нет среди очищенных.
             foreach (CleanupCategory c in selected)
             {
                 switch (c.Method)
                 {
                     case CleanupMethod.DirectFiles:
                         progress?.Report(Tr("Удаление временных файлов…"));
-                        await Task.Run(() =>
+                        await TryStepAsync(() => Task.Run(() =>
                         {
+                            int deleted = 0, skipped = 0;
                             foreach (string root in TempRoots())
-                                DeleteFilesUnder(root, TempMinAge);
-                        }).ConfigureAwait(false);
+                            {
+                                var (d, s) = DeleteFilesUnder(root, TempMinAge);
+                                deleted += d;
+                                skipped += s;
+                            }
+                            if (FilesCleaned(deleted, skipped)) cleaned.Add(c.Id);
+                        })).ConfigureAwait(false);
                         break;
                     case CleanupMethod.UpdateCache:
                         progress?.Report(Tr("Удаление кэша обновлений…"));
-                        await Task.Run(ClearUpdateCache).ConfigureAwait(false);
+                        await TryStepAsync(() => Task.Run(() =>
+                        {
+                            var (deleted, skipped) = ClearUpdateCache();
+                            if (FilesCleaned(deleted, skipped)) cleaned.Add(c.Id);
+                        })).ConfigureAwait(false);
                         break;
                     case CleanupMethod.RecycleBin:
                         progress?.Report(Tr("Очистка корзины…"));
-                        EmptyRecycleBin(SystemDriveRoot);
+                        await TryStepAsync(() =>
+                        {
+                            if (EmptyRecycleBin(SystemDriveRoot)) cleaned.Add(c.Id);
+                            return Task.CompletedTask;
+                        }).ConfigureAwait(false);
                         break;
                 }
             }
@@ -388,23 +410,45 @@ namespace Ven4Tools.Services
             if (selected.Any(c => c.Method == CleanupMethod.ComponentStore))
             {
                 progress?.Report(Tr("Очистка хранилища компонентов (DISM) — это может занять до получаса…"));
-                var (code, _) = await RunToolAsync(DismExe,
-                    new[] { "/English", "/Online", "/Cleanup-Image", "/StartComponentCleanup" }, CancellationToken.None)
-                    .ConfigureAwait(false);
-                AppLogger.Write($"[Место на диске] DISM StartComponentCleanup: код {code}");
+                await TryStepAsync(async () =>
+                {
+                    var (code, _) = await RunToolAsync(DismExe,
+                        new[] { "/English", "/Online", "/Cleanup-Image", "/StartComponentCleanup" }, CancellationToken.None)
+                        .ConfigureAwait(false);
+                    AppLogger.Write($"[Место на диске] DISM StartComponentCleanup: код {code}");
+                    // 3010 — готово, нужна перезагрузка.
+                    if (code is 0 or 3010)
+                        foreach (CleanupCategory c in selected.Where(c => c.Method == CleanupMethod.ComponentStore))
+                            cleaned.Add(c.Id);
+                }).ConfigureAwait(false);
             }
+            return cleaned;
         }
 
-        private static async Task RunCleanMgrAsync(IReadOnlyList<string> handlers)
+        private static async Task TryStepAsync(Func<Task> step)
+        {
+            try { await step().ConfigureAwait(false); }
+            catch (Exception ex) { AppLogger.Write(ex, "Очистка места на диске"); }
+        }
+
+        /// <summary>Файлы удалены или удалять было нечего; всё осталось занятым — не очищено.</summary>
+        internal static bool FilesCleaned(int deleted, int skipped) => deleted > 0 || skipped == 0;
+
+        /// <summary>Хотя бы один обработчик категории «Очистка диска» знает и отработала.</summary>
+        internal static bool CleanMgrRan(CleanupCategory category, IReadOnlyCollection<string> ran) =>
+            category.CleanMgrHandlers.Any(h => ran.Contains(h, StringComparer.OrdinalIgnoreCase));
+
+        /// <returns>Обработчики, с которыми «Очистка диска» отработала до конца.</returns>
+        private static async Task<IReadOnlyCollection<string>> RunCleanMgrAsync(IReadOnlyList<string> handlers)
         {
             if (!File.Exists(CleanMgrExe))
             {
                 AppLogger.Write("[Место на диске] cleanmgr.exe не найден — категории «Очистки диска» пропущены");
-                return;
+                return Array.Empty<string>();
             }
 
             RemoveOwnStateFlags(); // хвосты прошлого запуска, если клиент тогда закрыли посреди работы
-            int set = 0;
+            var set = new List<string>();
             try
             {
                 foreach (string handler in handlers)
@@ -412,24 +456,27 @@ namespace Ven4Tools.Services
                     using RegistryKey? key = Registry.LocalMachine.OpenSubKey(VolumeCachesKey + "\\" + handler, writable: true);
                     if (key == null) continue; // в этой версии Windows такого обработчика нет
                     key.SetValue(StateFlagsValue, 2, RegistryValueKind.DWord);
-                    set++;
+                    set.Add(handler);
                 }
-                if (set == 0)
+                if (set.Count == 0)
                 {
                     AppLogger.Write("[Место на диске] Ни одного обработчика «Очистки диска» не найдено");
-                    return;
+                    return set;
                 }
 
-                AppLogger.Write($"[Место на диске] cleanmgr /sagerun:{SageSet}, обработчиков: {set}");
+                AppLogger.Write($"[Место на диске] cleanmgr /sagerun:{SageSet}, обработчиков: {set.Count}");
                 var psi = new ProcessStartInfo(CleanMgrExe) { UseShellExecute = false };
                 psi.ArgumentList.Add($"/sagerun:{SageSet}");
                 using Process? p = Process.Start(psi);
-                if (p != null)
+                if (p == null) return Array.Empty<string>();
+                using var timeout = new CancellationTokenSource(TimeSpan.FromHours(2));
+                try { await p.WaitForExitAsync(timeout.Token).ConfigureAwait(false); }
+                catch (OperationCanceledException)
                 {
-                    using var timeout = new CancellationTokenSource(TimeSpan.FromHours(2));
-                    try { await p.WaitForExitAsync(timeout.Token).ConfigureAwait(false); }
-                    catch (OperationCanceledException) { AppLogger.Write("[Место на диске] cleanmgr не закончил за 2 часа"); }
+                    AppLogger.Write("[Место на диске] cleanmgr не закончил за 2 часа");
+                    return Array.Empty<string>();
                 }
+                return set;
             }
             finally
             {
@@ -457,7 +504,7 @@ namespace Ven4Tools.Services
             }
         }
 
-        private static void ClearUpdateCache()
+        private static (int Deleted, int Skipped) ClearUpdateCache()
         {
             string download = Path.Combine(WindowsDir, "SoftwareDistribution", "Download");
             // Служба обновлений держит файлы этой папки. Останавливаем её (и BITS, который
@@ -481,7 +528,7 @@ namespace Ven4Tools.Services
             }
             try
             {
-                DeleteFilesUnder(download, null);
+                return DeleteFilesUnder(download, null);
             }
             finally
             {
@@ -504,9 +551,9 @@ namespace Ven4Tools.Services
         /// Удалить файлы внутри папки (саму папку не трогаем). По ссылкам и точкам
         /// соединения не переходим. Занятые файлы пропускаются. Пустые подпапки убираются.
         /// </summary>
-        private static void DeleteFilesUnder(string root, TimeSpan? minAge)
+        private static (int Deleted, int Skipped) DeleteFilesUnder(string root, TimeSpan? minAge)
         {
-            if (!Directory.Exists(root)) return;
+            if (!Directory.Exists(root)) return (0, 0);
             // Сама папка-ссылка: AttributesToSkip отсекает ссылки только внутри, а начальную
             // папку обход открывает с переходом. Процесс пользователя мог заменить свой Temp
             // точкой соединения на «Program Files» — удалять там клиент с правами
@@ -514,7 +561,7 @@ namespace Ven4Tools.Services
             if (Helpers.PathHelper.IsReparsePoint(root))
             {
                 AppLogger.Write($"[Место на диске] {root} — ссылка на другую папку, очистка пропущена");
-                return;
+                return (0, 1);
             }
             DateTime cutoff = minAge is { } age ? DateTime.UtcNow - age : DateTime.MaxValue;
             int deleted = 0, skipped = 0;
@@ -547,6 +594,7 @@ namespace Ven4Tools.Services
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
             AppLogger.Write($"[Место на диске] {Path.GetFileName(root)}: удалено файлов {deleted}, пропущено занятых {skipped}");
+            return (deleted, skipped);
         }
 
         // ── Вспомогательное ──────────────────────────────────────────────────
@@ -604,13 +652,14 @@ namespace Ven4Tools.Services
             return hr == 0 ? info.i64Size : null;
         }
 
-        private static void EmptyRecycleBin(string root)
+        private static bool EmptyRecycleBin(string root)
         {
             const uint flags = 0x1 | 0x2 | 0x4; // без подтверждения, без окна прогресса, без звука
             int hr = SHEmptyRecycleBin(IntPtr.Zero, root, flags);
             // Пустая корзина возвращает E_UNEXPECTED — это не ошибка.
-            if (hr != 0 && hr != unchecked((int)0x8000FFFF))
-                AppLogger.Write($"[Место на диске] Корзина: SHEmptyRecycleBin вернул 0x{hr:X8}");
+            if (hr == 0 || hr == unchecked((int)0x8000FFFF)) return true;
+            AppLogger.Write($"[Место на диске] Корзина: SHEmptyRecycleBin вернул 0x{hr:X8}");
+            return false;
         }
 
         [StructLayout(LayoutKind.Sequential)]

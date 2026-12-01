@@ -115,6 +115,7 @@
                                     ContentTemplate="{StaticResource IconGlyphTemplate}" AutomationProperties.Name="🔄"
                                     Height="32" Width="32" Margin="0" FontSize="14"
                                     VerticalAlignment="Center"
+                                    Visibility="{Binding CanReinstall, Converter={StaticResource BoolToVis}}"
                                     ToolTip="Повторно установит это приложение из доступного источника."
                                     Command="{Binding DataContext.ReinstallCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                     CommandParameter="{Binding}"/>
@@ -125,7 +126,7 @@
         </views:FlatItemsControl>
 
         <!-- Пустой список: пояснение на месте записей, а не пустое серое поле. -->
-        <TextBlock Grid.Row="2" Text="Записей нет. Здесь появятся программы, установленные и удалённые через Ven4Tools."
+        <TextBlock Grid.Row="2" Text="Записей нет. Здесь появятся программы, установленные и обновлённые через Ven4Tools."
                    FontSize="13" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="480"
                    HorizontalAlignment="Center" VerticalAlignment="Center"
                    Foreground="{DynamicResource TextSecondary}" IsHitTestVisible="False">

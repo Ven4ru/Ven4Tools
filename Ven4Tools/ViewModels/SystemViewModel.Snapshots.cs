@@ -143,7 +143,9 @@ namespace Ven4Tools.ViewModels
                 bool presetsOk = await ConfigSnapshotService.RestorePresetsAsync(snapshot);
 
                 SnapshotStatusText =
-                    $"✅ Восстановлено {DateTime.Now:HH:mm:ss}: твиков {succeeded}/{total}" +
+                    (presetsOk && succeeded == total
+                        ? $"✅ Восстановлено {DateTime.Now:HH:mm:ss}: твиков {succeeded}/{total}"
+                        : $"⚠ Восстановлено не всё {DateTime.Now:HH:mm:ss}: твиков {succeeded}/{total}") +
                     (presetsOk ? $", пресетов {snapshot.Presets.Count}" : ", ошибка восстановления пресетов");
                 AppLogger.Write($"📸 Снапшот «{snapshot.Name}» восстановлен: твиков {succeeded}/{total}, пресетов {snapshot.Presets.Count}");
             }

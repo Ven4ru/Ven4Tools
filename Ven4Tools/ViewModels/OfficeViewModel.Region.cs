@@ -47,31 +47,10 @@ namespace Ven4Tools.ViewModels
         // ── Сохранение / смена / восстановление региона ───────────────────────
 
         /// <summary>false — маркер «как было» не записан: без него сбой посреди установки
-        /// оставил бы регион US навсегда, поэтому регион тогда не меняется.</summary>
-        private bool SaveRegion()
-        {
-            try
-            {
-                using var key = Registry.CurrentUser.OpenSubKey(
-                    @"Software\Microsoft\Office\16.0\Common\ExperimentConfigs\Ecs");
-                _originalOfficeCC = key?.GetValue("CountryCode")?.ToString();
-            }
-            catch { _originalOfficeCC = null; }
-
-            try
-            {
-                using var geo = Registry.CurrentUser.OpenSubKey(@"Control Panel\International\Geo");
-                _originalGeoName   = geo?.GetValue("Name")?.ToString();
-                _originalGeoNation = geo?.GetValue("Nation")?.ToString();
-            }
-            catch { _originalGeoName = _originalGeoNation = null; }
-
-            // Persistent-маркер: сохраняем исходный регион на диск ДО SetRegionUS(),
-            // чтобы при аварийном завершении его можно было восстановить при следующем
-            // запуске. Сама работа с маркером — в OfficeRegionRecoveryService: вкладка
-            // создаётся лениво, поэтому восстановление не может жить в её конструкторе.
-            return OfficeRegionRecoveryService.Save(_originalOfficeCC, _originalGeoName, _originalGeoNation);
-        }
+        /// оставил бы регион US навсегда, поэтому регион тогда не меняется. Чтение и маркер —
+        /// в OfficeRegionRecoveryService: вкладка создаётся лениво, и восстановление при
+        /// старте клиента не может жить в её конструкторе.</summary>
+        private static bool SaveRegion() => OfficeRegionRecoveryService.SaveCurrent();
 
         // Восстановление региона из persistent-маркера при открытии вкладки.
         // Основной вызов теперь при старте клиента (App), здесь остаётся как страховка
@@ -110,46 +89,15 @@ namespace Ven4Tools.ViewModels
             UpdateRegionDisplay();
         }
 
-        private void RestoreRegion()
+        /// <summary>Возврат тем же путём, что и при старте клиента: маркер остаётся, если
+        /// вернулось не всё, и попытка повторится при следующем запуске.</summary>
+        private bool RestoreRegion()
         {
-            // Office CountryCode
-            try
-            {
-                using var key = Registry.CurrentUser.OpenSubKey(
-                    @"Software\Microsoft\Office\16.0\Common\ExperimentConfigs\Ecs", writable: true);
-                if (key != null)
-                {
-                    if (_originalOfficeCC != null)
-                        key.SetValue("CountryCode", _originalOfficeCC, RegistryValueKind.String);
-                    else
-                        key.DeleteValue("CountryCode", throwOnMissingValue: false);
-                }
-            }
-            catch (Exception ex) { AppLogger.Write($"⚠️ Восстановление Office CC: {ex.Message}"); }
-
-            // Windows GeoID
-            try
-            {
-                using var geo = Registry.CurrentUser.OpenSubKey(@"Control Panel\International\Geo", writable: true);
-                if (geo != null)
-                {
-                    if (_originalGeoName != null)
-                        geo.SetValue("Name", _originalGeoName, RegistryValueKind.String);
-                    else
-                        geo.DeleteValue("Name", throwOnMissingValue: false);
-
-                    if (_originalGeoNation != null)
-                        geo.SetValue("Nation", _originalGeoNation, RegistryValueKind.String);
-                    else
-                        geo.DeleteValue("Nation", throwOnMissingValue: false);
-                }
-            }
-            catch (Exception ex) { AppLogger.Write($"⚠️ Восстановление Windows GeoID: {ex.Message}"); }
-
-            // Регион восстановлен — удаляем persistent-маркер, он больше не нужен.
-            OfficeRegionRecoveryService.Delete();
-
+            bool restored = OfficeRegionRecoveryService.Restore() == OfficeRegionRecoveryService.RestoreResult.Restored;
+            if (!restored)
+                AppLogger.Write("⚠️ Регион после установки Office вернулся не полностью — повторю при следующем запуске");
             UpdateRegionDisplay();
+            return restored;
         }
     }
 }

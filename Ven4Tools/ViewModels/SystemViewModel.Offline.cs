@@ -116,6 +116,13 @@ namespace Ven4Tools.ViewModels
                 ConnStatusText = "Принудительный офлайн — вкладки скрыты вручную";
                 SetConnStatusTint("StatusWarning");
             }
+            else if (ProfileService.Current.ParanoidMode)
+            {
+                // В этом режиме связь не опрашивается, «доступен» было бы выдумкой.
+                ConnIconText = "●";
+                ConnStatusText = "Связь не проверяется";
+                SetConnStatusTint("StatusWarning");
+            }
             else if (!online && onlineForced)
             {
                 ConnIconText = "●";

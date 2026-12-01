@@ -335,7 +335,7 @@
                     <!-- Save button -->
                     <Button x:Name="btnSaveSourceOrder" Style="{StaticResource PrimaryButtonStyle}"
                             Content="💾 Сохранить и перепроверить доступность"
-                            ToolTip="Сохранит порядок источников и заново проверит доступность приложений по новым правилам."
+                            ToolTip="Сохранит порядок источников и заново проверит доступность приложений. Порядок действует при установке, на доступность он не влияет."
                             Height="32" Margin="0,12,0,0" Padding="16,0" HorizontalAlignment="Left"
                             Command="{Binding SaveSourceOrderCommand}"/>
 
@@ -560,7 +560,7 @@
             <!-- Перенос настроек -->
             <GroupBox Header="💾 Перенос настроек" Margin="0,0,0,12">
                 <StackPanel>
-                    <TextBlock Text="Профиль, пресеты, избранное и настройки сохраняются в один файл для переноса на другой компьютер. Данные не покидают устройство — файл переносится вручную."
+                    <TextBlock Text="Профиль, пресеты, избранное, скрытые программы, пропущенные обновления, программы из winget и Chocolatey, добавленные вручную, и альтернативные источники сохраняются в один файл для переноса на другой компьютер. Данные не покидают устройство — файл переносится вручную."
                                TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}"
                                FontSize="12" Margin="0,0,0,12"/>
                     <StackPanel Orientation="Horizontal">
@@ -605,7 +605,7 @@
                     </TextBlock>
 
                     <Button x:Name="btnSaveSnapshot" Content="📸 Сохранить снапшот"
-                            ToolTip="Сохранит текущие твики очистки и пресеты, чтобы их можно было восстановить позже."
+                            ToolTip="Сохранит твики, отмеченные сейчас в «Очистке», и пресеты. Уже применённые, но не отмеченные твики в снапшот не попадут."
                             Height="32" Padding="12,0" HorizontalAlignment="Left"
                             Margin="0,0,0,12" Command="{Binding SaveSnapshotCommand}"/>
 

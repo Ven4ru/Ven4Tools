@@ -71,8 +71,13 @@ namespace Ven4Tools.ViewModels
         private bool IsSelectedProductInstalled()
         {
             var (_, selectedProductId) = GetSelectedVersion();
-            foreach (var installedId in InstalledOffice.ProductIds)
-                if (string.Equals(installedId, selectedProductId, StringComparison.OrdinalIgnoreCase))
+            return IsProductInstalled(InstalledOffice, selectedProductId);
+        }
+
+        internal static bool IsProductInstalled(InstalledOfficeInfo office, string productId)
+        {
+            foreach (var installedId in office.ProductIds)
+                if (string.Equals(installedId, productId, StringComparison.OrdinalIgnoreCase))
                     return true;
             return false;
         }
@@ -89,6 +94,12 @@ namespace Ven4Tools.ViewModels
                 AppLogger.Write($"⚠️ Не удалось определить установленный Office: {ex.Message}");
                 InstalledOffice = InstalledOfficeInfo.None;
             }
+        }
+
+        /// <summary>Вкладку снова показали: Office могли удалить через «Параметры» Windows.</summary>
+        public void RefreshOnShow()
+        {
+            if (!IsInstalling && !IsDownloading) RefreshInstalledOfficeState();
         }
 
         private void OpenAppsFeatures()

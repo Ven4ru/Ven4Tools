@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace Ven4Tools.Services
@@ -90,6 +91,42 @@ namespace Ven4Tools.Services
             }
         }
 
+        /// <summary>
+        /// Имя программы в Windows по ID пакета. В каталоге имя короче («7-Zip» против
+        /// «7-Zip 26.02 (x64 edition)»), а деинсталлятор ищется по точному имени: без него
+        /// не закрывалась запущенная программа и не проверялось, что она правда удалена.
+        /// </summary>
+        /// <returns>null — не нашли или имя обрезано winget.</returns>
+        public static async Task<string?> FindRegistryNameAsync(string? wingetId)
+        {
+            if (string.IsNullOrEmpty(wingetId)) return null;
+            try
+            {
+                var (_, output) = await WingetRunner.RunAsync(SinglePackageArgs(wingetId));
+                return ParseFirstName(WingetRunner.StripAnsi(output), wingetId);
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Write($"[InstalledAppsService] Имя пакета {wingetId}: {ex.Message}");
+                return null;
+            }
+        }
+
+        internal static string? ParseFirstName(string output, string wingetId)
+        {
+            var lines = output.Replace("\r\n", "\n").Split('\n');
+            int sep = Array.FindIndex(lines, WingetRunner.IsTableSeparator);
+            if (sep < 0) return null;
+            for (int i = sep + 1; i < lines.Length; i++)
+            {
+                int at = lines[i].IndexOf(" " + wingetId, StringComparison.OrdinalIgnoreCase);
+                if (at <= 0) continue;
+                string name = lines[i].Substring(0, at).Trim();
+                return name.Length == 0 || name.EndsWith('…') ? null : name;
+            }
+            return null;
+        }
+
         // internal, а не private: единственное, что можно проверить юнит-тестом без
         // живого winget — что запрашивается ровно один пакет, а не весь список.
         internal static string[] SinglePackageArgs(string wingetId) =>
@@ -161,6 +198,17 @@ namespace Ven4Tools.Services
             if (string.IsNullOrEmpty(wingetId)) return false;
             return _installed.ContainsKey(wingetId);
         }
+
+        /// <summary>Список получен: в нём есть хоть одна запись.</summary>
+        internal bool IsLoaded => _installed.Count > 0;
+
+        /// <summary>
+        /// То же, но длинный идентификатор, который winget обрезал многоточием, сравнивается по
+        /// началу. Два похожих пакета так не различить, поэтому для отметок каталога не годится.
+        /// </summary>
+        internal bool MayBeInstalled(string wingetId) =>
+            IsInstalled(wingetId) ||
+            _installed.Keys.Any(k => k.EndsWith('…') && AvailableUpdates.SameId(k, wingetId));
 
         public string GetInstalledVersion(string wingetId)
         {

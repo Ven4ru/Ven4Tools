@@ -106,12 +106,13 @@ namespace Ven4Tools.Services
         /// Более старые — чужие, их не трогаем. Служба msiexec (<c>/V</c>) в список не
         /// попадает никогда: она общая и сама завершится без дела.
         /// </summary>
-        internal static List<InstallerProcess> SelectLeftovers(IEnumerable<InstallerProcess> processes, DateTime sinceUtc)
+        /// <param name="untilUtc">Когда попытка закончилась: запущенное позже — уже не её.</param>
+        internal static List<InstallerProcess> SelectLeftovers(IEnumerable<InstallerProcess> processes, DateTime sinceUtc, DateTime untilUtc)
         {
             var result = new List<InstallerProcess>();
             foreach (var p in processes)
             {
-                if (p.StartedUtc < sinceUtc) continue;
+                if (p.StartedUtc < sinceUtc || p.StartedUtc > untilUtc) continue;
                 bool leftover = p.Name.ToLowerInvariant() switch
                 {
                     "rundll32.exe" => IsDriverPromptCommandLine(p.CommandLine),
@@ -130,6 +131,13 @@ namespace Ven4Tools.Services
         /// </summary>
         internal static bool IsMsiBusyFailure(string? message) =>
             !string.IsNullOrEmpty(message) && message.Contains(MsiExitCodes.Known[1618], StringComparison.Ordinal);
+
+        /// <summary>
+        /// Можно ли снимать остатки после неудачи. Если Windows Installer был занят ещё до нашей
+        /// попытки или она упала именно из-за занятости, его держит чужая установка: трогать её нельзя.
+        /// </summary>
+        internal static bool MayReleaseLeftovers(bool msiWasFree, string? failure) =>
+            msiWasFree && !IsMsiBusyFailure(failure);
 
         // ── Система ────────────────────────────────────────────────────────────
 
@@ -179,12 +187,13 @@ namespace Ven4Tools.Services
         {
             try
             {
-                var deadline = DateTime.UtcNow + grace;
+                var endedUtc = DateTime.UtcNow;
+                var deadline = endedUtc + grace;
                 while (IsMsiBusy() && DateTime.UtcNow < deadline)
                     await Task.Delay(TimeSpan.FromSeconds(2));
                 if (!IsMsiBusy()) return;
 
-                var leftovers = SelectLeftovers(await Task.Run(Snapshot), sinceUtc);
+                var leftovers = SelectLeftovers(await Task.Run(Snapshot), sinceUtc, endedUtc);
                 if (leftovers.Count == 0) return;
                 foreach (var p in leftovers)
                 {

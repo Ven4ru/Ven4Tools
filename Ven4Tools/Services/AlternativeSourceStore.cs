@@ -85,9 +85,9 @@ namespace Ven4Tools.Services
         }
 
         /// <summary>
-        /// Подменяет источники в загруженном каталоге: winget-идентификатор и ссылку
-        /// на скачивание. В отличие от <see cref="ApplyToApps"/> здесь именно замена,
-        /// а не добавление в список ссылок — у записи каталога ссылка одна.
+        /// Подменяет winget-идентификатор в загруженном каталоге. Ссылка каталога остаётся:
+        /// к ней относится SHA256, с чужим файлом он не сойдётся; своя ссылка добавляется
+        /// к списку в <see cref="ApplyToApps"/>.
         /// </summary>
         public void ApplyToCatalog(MasterCatalog catalog)
         {
@@ -101,8 +101,6 @@ namespace Ven4Tools.Services
 
                     if (!string.IsNullOrEmpty(alt.WingetId))
                         catalogApp.WingetId = alt.WingetId;
-                    if (!string.IsNullOrEmpty(alt.Url))
-                        catalogApp.DownloadUrl = alt.Url;
                 }
             }
         }

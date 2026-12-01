@@ -23,11 +23,6 @@ namespace Ven4Tools.ViewModels
         private CancellationTokenSource? _cancellationTokenSource;
         private string? _downloadedFilePath;
 
-        // Сохранённое состояние региона (Office CC и Windows GeoID)
-        private string? _originalOfficeCC;
-        private string? _originalGeoName;
-        private string? _originalGeoNation;
-
         private readonly IOfficeInstallationDetector _installationDetector;
         private readonly OfficeDeploymentToolRunner _deploymentToolRunner = new();
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 
 namespace Ven4Tools.Services
 {
@@ -33,10 +34,30 @@ namespace Ven4Tools.Services
         }
 
         private readonly IReadOnlyList<Step> _steps;
+        private readonly Action? _after;
 
-        public PersonalizationRevert(IEnumerable<Step> steps) => _steps = steps.ToList();
+        /// <param name="after">Что сделать после всех шагов (перезапуск проводника, если он нужен).</param>
+        public PersonalizationRevert(IEnumerable<Step> steps, Action? after = null)
+        {
+            _steps = steps.ToList();
+            _after = after;
+        }
 
-        public static PersonalizationRevert Default => new(DefaultSteps());
+        public static PersonalizationRevert Default
+        {
+            get
+            {
+                bool restart = false;
+                var steps = DefaultSteps(() => restart = true);
+                return new(steps, () =>
+                {
+                    if (!restart) return;
+                    AppLogger.Write("↩ Персонализация: перезапуск проводника — вернуть панель задач на место");
+                    // В фоне с ожиданием: откат идёт в потоке окна, и ожидание внутри перезапуска его бы заперло.
+                    Task.Run(TaskbarStartService.Default.RestartExplorer).Wait(TimeSpan.FromSeconds(30));
+                });
+            }
+        }
 
         /// <summary>
         /// Порядок важен: сначала программы, которые работают сами и держат автозапуск
@@ -44,7 +65,12 @@ namespace Ven4Tools.Services
         /// панель), затем тема с ушками (её «как было» снято раньше настроек панели), затем
         /// настройки панели задач и Пуска, затем остальные пункты «Персонализации».
         /// </summary>
-        public static IReadOnlyList<Step> DefaultSteps()
+        /// <param name="needsExplorerRestart">
+        /// Вызывается, когда вернулось положение панели (Windows 10): работающий проводник держит
+        /// прежнее в памяти и без перезапуска записал бы его обратно. Остальные настройки
+        /// подхватятся при следующем входе — ради них чужие окна папок не закрываем.
+        /// </param>
+        public static IReadOnlyList<Step> DefaultSteps(Action? needsExplorerRestart = null)
         {
             var start = StartMenuService.Default;
             var theme = TaskbarThemeService.Default;
@@ -52,12 +78,15 @@ namespace Ven4Tools.Services
             var parts = PersonalizationService.Default;
             var steps = new List<Step>
             {
-                new("Свой Пуск", () => { start.Revert(out _); return !start.HasUndo; }),
-                new("Тема панели задач и ушки Венчика", () => { theme.RevertAll(out _); return !theme.HasUndo; }),
-                new("Панель задач и Пуск", () => { var r = taskbar.RevertAll(); return r.Blocked.Count == 0 && !taskbar.HasUndo; }),
+                new("Свой Пуск", () => { bool broken = start.BrokenBackup != null; start.Revert(out _); return !broken && !start.HasUndo; }),
+                new("Тема панели задач и ушки Венчика", () => { bool broken = theme.BrokenBackup != null; if (theme.RevertAll(out _)) needsExplorerRestart?.Invoke(); return !broken && !theme.HasUndo; }),
+                new("Панель задач и Пуск", () => { bool broken = taskbar.BrokenBackup != null; var r = taskbar.RevertAll(); return !broken && r.Blocked.Count == 0 && !taskbar.HasUndo; }),
             };
+            // Состояние читаем до первого отката: испорченный файл откладывается в .bad, дальше
+            // раздел выглядит пустым, и «вернули» означало бы «нечего было читать».
+            var partsBroken = new Lazy<bool>(() => parts.BrokenBackup != null);
             foreach (var part in Enum.GetValues<PersonalizationPart>())
-                steps.Add(new("Персонализация: " + part, () => { parts.Revert(part); return !parts.IsApplied(part); }));
+                steps.Add(new("Персонализация: " + part, () => { bool broken = partsBroken.Value; parts.Revert(part); return !broken && !parts.IsApplied(part); }));
             return steps;
         }
 
@@ -82,6 +111,8 @@ namespace Ven4Tools.Services
                     AppLogger.Write($"⚠️ Откат персонализации: «{Tr(step.Name)}» — {ex.Message}");
                 }
             }
+            try { _after?.Invoke(); }
+            catch (Exception ex) { AppLogger.Write("⚠️ Откат персонализации: проводник не перезапущен — " + ex.Message); }
             AppLogger.Write(result.Failed.Count == 0
                 ? "✓ Персонализация: всё возвращено, как было до Ven4Tools"
                 : $"⚠️ Персонализация: не вернулось — {string.Join(", ", result.Failed.Select(Tr))}");

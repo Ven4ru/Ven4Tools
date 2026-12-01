@@ -148,7 +148,11 @@ namespace Ven4Tools.ViewModels
                 ? $"версия {catalog.Version}, программ: {catalog.Apps.Count}"
                 : "ещё не загружен";
 
-            Summary = DescribeSummary(AppUpdatesNeedAttention, WindowsUpdateNeedsAttention);
+            // Без проверки нельзя говорить «ничего не требует внимания».
+            int windowsCount = WindowsUpdateBackgroundService.AvailableCount;
+            bool notChecked = UpdateBackgroundService.AvailableCount < 0
+                || windowsCount < 0 || (windowsCount == 0 && backgroundOff);
+            Summary = DescribeSummary(AppUpdatesNeedAttention, WindowsUpdateNeedsAttention, notChecked);
         }
 
         /// <summary>
@@ -160,7 +164,7 @@ namespace Ven4Tools.ViewModels
             if (count > 0)
                 return ($"Можно обновить: {count}", "Список — в «Установленных», с отметкой «Только с обновлениями».", true);
             if (count == 0)
-                return ("Все программы актуальны", "По данным последней фоновой проверки.", false);
+                return ("Все программы актуальны", "По данным последней проверки.", false);
             return backgroundEnabled
                 ? ("Проверка ещё не выполнялась", "Фоновая проверка запускается через несколько минут после старта.", false)
                 : ("Фоновая проверка выключена", "Проверить вручную можно в «Установленных».", false);
@@ -180,14 +184,20 @@ namespace Ven4Tools.ViewModels
                 return ($"Найдено патчей: {count}", "Патчи никогда не ставятся без вашего решения.", true);
             if (neverOpened)
                 return ("Первая проверка ещё не прошла", "Фоновая проверка начнётся вскоре после запуска — только уведомит, ничего не скачивая. Режим меняется в настройках «Windows Update».", false);
+            if (count < 0 && backgroundEnabled)
+                return ("Проверка ещё не выполнялась", "Фоновая проверка запускается через несколько минут после старта.", false);
             return backgroundEnabled
                 ? ("Новых патчей не найдено", "Фоновая проверка идёт раз в шесть часов.", false)
                 : ("Фоновая проверка выключена", "Проверить вручную можно на вкладке «Windows Update».", false);
         }
 
-        internal static string DescribeSummary(bool appUpdates, bool windowsUpdate)
+        internal static string DescribeSummary(bool appUpdates, bool windowsUpdate, bool notChecked = false)
         {
             if (appUpdates && windowsUpdate) return "Есть обновления программ и патчи Windows.";
+            if (notChecked)
+                return appUpdates ? "Есть обновления программ, остальное проверено не полностью."
+                    : windowsUpdate ? "Есть патчи Windows, остальное проверено не полностью."
+                    : "Обновления проверены не полностью.";
             if (appUpdates) return "Есть обновления программ, остальное в порядке.";
             if (windowsUpdate) return "Есть патчи Windows, остальное в порядке.";
             return "Ничего не требует внимания.";
@@ -203,7 +213,7 @@ namespace Ven4Tools.ViewModels
                     .Take(4)
                     .Select(h => new OverviewHistoryRow
                     {
-                        Title = (h.Success ? "Установлено: " : "Не удалось установить: ") + h.AppName,
+                        Title = HistoryTitle(h.Success, h.Source) + h.AppName,
                         Details = $"{SourceName(h.Source)} · {h.DateLabel}"
                     })
                     .ToList();
@@ -218,6 +228,10 @@ namespace Ven4Tools.ViewModels
             }
         }
 
+        private static string HistoryTitle(bool success, string source) => source == Models.HistoryEntry.UpgradeSource
+            ? (success ? "Обновлено: " : "Не удалось обновить: ")
+            : (success ? "Установлено: " : "Не удалось установить: ");
+
         private static string SourceName(string source) => source switch
         {
             "winget" => "winget",
@@ -225,6 +239,9 @@ namespace Ven4Tools.ViewModels
             "direct" => "прямая ссылка",
             "cache" => "офлайн-кэш",
             "local" => "локальный файл",
+            "all-sources" => "все источники",
+            Models.HistoryEntry.UpgradeSource => "winget",
+            Models.HistoryEntry.ImportSource => "импорт списка",
             _ => source
         };
     }

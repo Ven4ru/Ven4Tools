@@ -164,6 +164,10 @@ namespace Ven4Tools.ViewModels
                 "Счётчик FPS", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (answer != MessageBoxResult.Yes) return;
 
+            // Второй установщик рядом с пачкой каталога ронял обоих, а сторож пачки мог снять
+            // установку драйвера как «остатки» — поэтому общий семафор.
+            if (Views.UiGuards.WarnIfInstallBusy() || Views.UiGuards.WarnIfOffline()) return;
+            await InstallationService.InstallSemaphore.WaitAsync();
             try
             {
                 var result = await PresentMonService.InstallAsync();
@@ -183,6 +187,7 @@ namespace Ven4Tools.ViewModels
                 AppLogger.Write(ex, "DiagnosticsViewModel.InstallFpsCounter");
                 MessageBox.Show("Не удалось установить счётчик FPS: " + ex.Message, "Ошибка", MessageBoxButton.OK, MessageBoxImage.Error);
             }
+            finally { InstallationService.InstallSemaphore.Release(); }
         }
 
         /// <summary>Вкладка показана: сразу прочитать датчики и дальше раз в 2 секунды.</summary>
@@ -367,8 +372,10 @@ namespace Ven4Tools.ViewModels
                 games.Contains(AntiCheat.Faceit) ? MessageBoxResult.No : MessageBoxResult.Yes);
             if (answer != MessageBoxResult.Yes) return;
 
+            if (Views.UiGuards.WarnIfInstallBusy() || Views.UiGuards.WarnIfOffline()) return;
             IsChangingSensorDriver = true;
             SensorStatusText = "Установка драйвера датчиков…";
+            await InstallationService.InstallSemaphore.WaitAsync();
             try
             {
                 var result = await PawnIoDriver.InstallAsync();
@@ -384,7 +391,7 @@ namespace Ven4Tools.ViewModels
                 AppLogger.Write(ex, "DiagnosticsViewModel.InstallSensorDriver");
                 MessageBox.Show("Не удалось установить драйвер: " + ex.Message, "Ошибка", MessageBoxButton.OK, MessageBoxImage.Error);
             }
-            finally { IsChangingSensorDriver = false; }
+            finally { InstallationService.InstallSemaphore.Release(); IsChangingSensorDriver = false; }
         }
 
         private async Task RemoveSensorDriverAsync()
@@ -397,8 +404,10 @@ namespace Ven4Tools.ViewModels
                 "Драйвер датчиков", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (answer != MessageBoxResult.Yes) return;
 
+            if (Views.UiGuards.WarnIfInstallBusy()) return;
             IsChangingSensorDriver = true;
             SensorStatusText = "Удаление драйвера датчиков…";
+            await InstallationService.InstallSemaphore.WaitAsync();
             try
             {
                 // Библиотека держит драйвер открытым — сначала отпустить его.
@@ -415,7 +424,7 @@ namespace Ven4Tools.ViewModels
                 AppLogger.Write(ex, "DiagnosticsViewModel.RemoveSensorDriver");
                 MessageBox.Show("Не удалось удалить драйвер: " + ex.Message, "Ошибка", MessageBoxButton.OK, MessageBoxImage.Error);
             }
-            finally { IsChangingSensorDriver = false; }
+            finally { InstallationService.InstallSemaphore.Release(); IsChangingSensorDriver = false; }
         }
 
         /// <summary>Раздел «Датчики» для полного отчёта — последний снимок.</summary>

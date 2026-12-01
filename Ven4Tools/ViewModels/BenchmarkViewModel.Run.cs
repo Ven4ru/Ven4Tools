@@ -25,7 +25,7 @@ namespace Ven4Tools.ViewModels
             if (_selectedDisk == null || _selectedVolume == null) return;
 
             if (!BenchmarkWarningService.TryValidateFreeSpace(
-                    _selectedVolume, SelectedFileSize, out string blockingError))
+                    _selectedVolume, SelectedFileSize, BenchmarkWarningService.ReadFreeBytes(_selectedVolume), out string blockingError))
             {
                 MessageBox.Show(blockingError, "Тест не запущен",
                     MessageBoxButton.OK, MessageBoxImage.Warning);

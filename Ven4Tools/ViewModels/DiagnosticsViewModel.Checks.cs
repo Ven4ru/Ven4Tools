@@ -23,7 +23,9 @@ namespace Ven4Tools.ViewModels
                 var rows = new List<DiagnosticsTextRow>();
                 foreach (var disk in disks)
                 {
-                    if (disk.Health is DiskHealth.Warning or DiskHealth.Unhealthy) _lastRunHadCritical = true;
+                    // «Предупреждение» — то же «следить», что в «Здоровье дисков», а не критично.
+                    if (disk.Health == DiskHealth.Unhealthy) _lastRunHadCritical = true;
+                    else if (disk.Health == DiskHealth.Warning) _lastRunHadWarning = true;
                     string icon = disk.Health switch
                     {
                         DiskHealth.Healthy => "🟢",
@@ -45,10 +47,15 @@ namespace Ven4Tools.ViewModels
                     });
                 }
                 DiskRows = rows;
+                int badDisks = disks.Count(d => d.Health == DiskHealth.Unhealthy);
+                int warnDisks = disks.Count(d => d.Health == DiskHealth.Warning);
+                if (badDisks > 0) _lastRunFindings.Add($"🔴 «Диски»: неисправных — {badDisks}");
+                if (warnDisks > 0) _lastRunFindings.Add($"🟡 «Диски»: с предупреждением Windows — {warnDisks}");
             }
             catch (Exception ex)
             {
                 AppLogger.Write(ex, "DiagnosticsViewModel.RunDiskCheckAsync");
+                _lastRunIncomplete = true;
                 DiskRows = new[] { new DiagnosticsTextRow { Text = "Недоступно: не удалось получить состояние дисков.", ForegroundKey = "StatusWarning" } };
             }
         }
@@ -67,6 +74,7 @@ namespace Ven4Tools.ViewModels
                 }
 
                 _lastRunHadWarning = true;
+                _lastRunFindings.Add($"🟡 «Ошибки Windows Update»: ошибок за 7 дней — {failures.Count}");
                 WuRows = failures.Take(20)
                     .Select(f => new DiagnosticsTextRow { Text = $"🟡 {f.TimeCreated:g} — {f.Message}", ForegroundKey = "TextPrimary" })
                     .ToList();
@@ -77,6 +85,7 @@ namespace Ven4Tools.ViewModels
             catch (Exception ex)
             {
                 AppLogger.Write(ex, "DiagnosticsViewModel.RunWindowsUpdateCheckAsync");
+                _lastRunIncomplete = true;
                 WuRows = new[] { new DiagnosticsTextRow { Text = "Недоступно: не удалось прочитать журнал Windows Update.", ForegroundKey = "StatusWarning" } };
             }
         }
@@ -105,7 +114,7 @@ namespace Ven4Tools.ViewModels
             {
                 await SystemHealthService.ClearWindowsUpdateCacheAsync();
                 AppLogger.Write("🧹 Кэш Windows Update очищен");
-                MessageBox.Show("✅ Кэш Windows Update очищен, службы перезапущены.", "Успех", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show("✅ Кэш Windows Update очищен. Службы, которые работали, запущены снова.", "Успех", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (InvalidOperationException ex)
             {
@@ -138,6 +147,12 @@ namespace Ven4Tools.ViewModels
                 HardwareSummaryText =
                     $"Аппаратных ошибок (WHEA): {summary.WheaCount}. Сбоев видеодрайвера: {summary.DisplayDriverCrashCount}.";
 
+                if (summary.WheaCount > 0 || summary.DisplayDriverCrashCount > 0)
+                {
+                    _lastRunHadWarning = true;
+                    _lastRunFindings.Add($"🟡 «Аппаратные и драйверные события»: {summary.WheaCount + summary.DisplayDriverCrashCount}");
+                }
+
                 if (summary.RawEntries.Count > 0)
                 {
                     HardwareRawText = string.Join(Environment.NewLine, summary.RawEntries);
@@ -151,6 +166,7 @@ namespace Ven4Tools.ViewModels
             catch (Exception ex)
             {
                 AppLogger.Write(ex, "DiagnosticsViewModel.RunHardwareEventsCheckAsync");
+                _lastRunIncomplete = true;
                 HardwareSummaryText = "Недоступно: не удалось прочитать аппаратные события.";
             }
         }

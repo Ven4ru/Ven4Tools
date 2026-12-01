@@ -61,11 +61,14 @@ namespace Ven4Tools.Services
         {
             _ignored[appId] = version;
             Save();
+            AvailableUpdates.Recount();
         }
 
         public void ClearIgnore(string appId)
         {
-            if (_ignored.Remove(appId)) Save();
+            if (!_ignored.Remove(appId)) return;
+            Save();
+            AvailableUpdates.Recount();
         }
     }
 }

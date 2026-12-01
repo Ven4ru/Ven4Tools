@@ -58,10 +58,11 @@ public sealed class InstallerLockGuardTests
             P(3, "msiexec.exe", @"C:\Windows\syswow64\MsiExec.exe -Embedding 86D06BFEFB0B91A2608CF4CCFEF2B1FB", -5),
             P(4, "DrvInst.exe", @"DrvInst.exe ""4"" ""0"" vpnpbus.inf", 1),
             P(5, "rundll32.exe", PromptCmd, 1),
+            P(7, "DrvInst.exe", @"DrvInst.exe ""4"" ""0"" later.inf", 60),
             P(6, "rundll32.exe", @"rundll32.exe shell32.dll,Control_RunDLL", 1),
         };
 
-        var picked = InstallerLockGuard.SelectLeftovers(all, T0).Select(p => p.Pid).ToArray();
+        var picked = InstallerLockGuard.SelectLeftovers(all, T0, T0.AddMinutes(30)).Select(p => p.Pid).ToArray();
 
         // Служба /V, чужой более старый msiexec и посторонний rundll32 не трогаются.
         Assert.Equal(new[] { 2, 4, 5 }, picked);
