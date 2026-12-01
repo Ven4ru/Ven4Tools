@@ -345,7 +345,8 @@ namespace Ven4Tools.ClientUITests
         }
 
         // «История» показывает настоящий итог: «Установлено» или «версия не изменилась».
+        // Значок итога в журнале — отдельный элемент, в тексте его нет.
         private static bool IsReinstallDone(string line) =>
-            line.Contains("✅") && (line.Contains(": Установлено") || line.Contains(": Уже установлено"));
+            line.Contains(": Установлено") || line.Contains(": Уже установлено");
     }
 }

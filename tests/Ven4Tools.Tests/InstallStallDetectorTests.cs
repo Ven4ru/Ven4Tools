@@ -92,6 +92,15 @@ public sealed class InstallStallDetectorTests
     }
 
     [Fact]
+    public void MsixIoBytes_ЕстьУстановщик_СлужбыНеСчитаются()
+    {
+        using var child = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ping.exe", "-n 30 127.0.0.1")
+        { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true })!;
+        try { Assert.Equal(0, ProcessActivityProbe.MsixIoBytes(Environment.ProcessId)); }
+        finally { child.Kill(); }
+    }
+
+    [Fact]
     public void ProcessActivityProbe_ДеревоСодержитКорень()
     {
         int self = Environment.ProcessId;

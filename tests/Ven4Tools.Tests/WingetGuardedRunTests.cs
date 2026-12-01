@@ -124,4 +124,15 @@ public sealed class WingetGuardedRunTests
         Assert.Equal("Обновления проверены не полностью.", OverviewViewModel.DescribeSummary(false, false, notChecked: true));
         Assert.Equal("Ничего не требует внимания.", OverviewViewModel.DescribeSummary(false, false));
     }
+
+    [Theory]
+    [InlineData("Microsoft.AppInstaller", unchecked((int)0x80004004), true)]
+    [InlineData("Microsoft.AppInstaller", unchecked((int)0x80004005), false)]
+    [InlineData("7zip.7zip", unchecked((int)0x80004004), false)]
+    public void SelfUpdateOutcome_WingetЗакрытРадиСебя_НеОшибка(string id, int code, bool ok)
+    {
+        var outcome = WingetGuardedRun.SelfUpdateOutcome(id, WingetGuardedRun.Describe(code));
+        Assert.Equal(ok, outcome.Ok);
+        Assert.Equal(ok, outcome.Reboot);
+    }
 }

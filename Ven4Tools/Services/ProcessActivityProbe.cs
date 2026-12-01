@@ -103,6 +103,41 @@ namespace Ven4Tools.Services
             return sum;
         }
 
+        /// <summary>
+        /// Ввод-вывод служб, которые ставят MSIX: winget отдаёт им адрес пакета и ждёт молча, без
+        /// загрузки в свою папку и без хода в перенаправленном выводе (Teams на медленном канале).
+        /// Считается, только пока у winget нет установщика (и, у вызывающего, нет своей загрузки):
+        /// зависшему чужие обновления Windows и Store сошли бы за работу.
+        /// </summary>
+        public static long MsixIoBytes(int wingetPid)
+        {
+            long sum = 0;
+            try
+            {
+                if (TreeOf(wingetPid).Exists(pid => pid != wingetPid && !IsConsoleHost(pid))) return 0;
+                using var services = new System.Management.ManagementObjectSearcher(
+                    "SELECT ProcessId FROM Win32_Service WHERE State='Running' AND (Name='AppXSvc' OR Name='DoSvc')");
+                var pids = new HashSet<int>();
+                using var found = services.Get();
+                foreach (System.Management.ManagementObject s in found)
+                    using (s) pids.Add(Convert.ToInt32(s["ProcessId"]));
+                foreach (int pid in pids)
+                    if (pid > 0) sum += IoBytes(pid);
+            }
+            catch { }
+            return sum;
+        }
+
+        private static bool IsConsoleHost(int pid)
+        {
+            try
+            {
+                using var p = System.Diagnostics.Process.GetProcessById(pid);
+                return p.ProcessName.Equals("conhost", StringComparison.OrdinalIgnoreCase);
+            }
+            catch { return true; } // уже завершился
+        }
+
         private static long FolderBytes(string folder)
         {
             long sum = 0;

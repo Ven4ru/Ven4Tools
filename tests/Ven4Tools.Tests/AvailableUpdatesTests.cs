@@ -26,6 +26,35 @@ public sealed class AvailableUpdatesTests
         Assert.Equal(1, parsed.Unreadable);
     }
 
+    // Ширина колонки равна самому длинному значению: у единственной программы пробелы одиночные.
+    private const string OneRow =
+        "Name               Id                  Version          Available        Source\r\n" +
+        "-------------------------------------------------------------------------------\r\n" +
+        "Microsoft OneDrive Microsoft.OneDrive  26.101.1029.0006 26.212.1029.0006 winget\r\n";
+
+    [Theory]
+    [InlineData("Microsoft OneDrive Microsoft.OneDrive1 26.101.1029.0006 26.212.1029.0006 winget", "Microsoft.OneDrive1")]
+    [InlineData("Microsoft OneDrive Microsoft.OneDriv… 26.101.1029.0006 26.212.1029.0006 winget", null)]
+    public void Разбор_ЕдинственнаяСтрокаИзОдиночныхПробелов(string row, string? id)
+    {
+        string header = "Name               Id" + new string(' ', row.IndexOf(" 26.1") - 20) + "Version          Available        Source";
+        var parsed = AvailableUpdates.Parse(header + "\r\n" + new string('-', 80) + "\r\n" + row + "\r\n1 upgrades available.\r\n");
+
+        Assert.Equal(1, AvailableUpdates.CountOf(parsed, (_, _) => false));
+        Assert.Equal(id ?? "Microsoft.OneDriv…", Assert.Single(parsed.Entries).WingetId);
+        Assert.Equal("26.212.1029.0006", parsed.Entries[0].Available);
+    }
+
+    [Theory]
+    [InlineData("Доступны обновления: 1.")]
+    [InlineData("1 upgrades available.")]
+    [InlineData("1 package(s) have version numbers that cannot be determined. Use --include-unknown to see all results.")]
+    [InlineData("У 1 пакетов номера версий, которые невозможно определить. Используйте --include-unknown.")]
+    public void Разбор_ПодписьПодТаблицей_НеСтрока(string footer)
+    {
+        Assert.Equal(1, AvailableUpdates.CountOf(AvailableUpdates.Parse(OneRow + footer + "\r\n"), (_, _) => false));
+    }
+
     [Fact]
     public void Число_НеВключаетПропущенныеВерсии()
     {

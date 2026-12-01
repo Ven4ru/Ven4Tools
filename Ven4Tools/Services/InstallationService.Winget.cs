@@ -138,6 +138,7 @@ namespace Ven4Tools.Services
             var detector = new InstallStallDetector(DateTime.UtcNow, WingetIdleLimit, hardLimit ?? WingetHardLimit, WingetIoNoise);
             var loop = new DownloadLoopDetector();
             string downloads = Path.Combine(Path.GetTempPath(), "WinGet");
+            long? atStart = null;
             var nextSample = DateTime.UtcNow;
             while (!process.HasExited)
             {
@@ -153,8 +154,12 @@ namespace Ven4Tools.Services
                     nextSample = DateTime.UtcNow + WingetSampleInterval;
                     var (io, sizes) = await Task.Run(() =>
                         (ProcessActivityProbe.Sample(process.Id, null) + ProcessActivityProbe.MsiIoBytes(), ProcessActivityProbe.FolderSizes(downloads)));
+                    // Своей загрузки нет — пакет может качать служба Windows (MSIX).
+                    long downloaded = sizes.Values.Sum();
+                    if (downloaded == (atStart ??= downloaded))
+                        io += await MsixIoAsync(process.Id);
                     string? reason = loop.Observe(sizes) ?? detector.Observe(
-                        DateTime.UtcNow, io, sizes.Values.Sum(), InstallStallDetector.ProgressDigits(progressMark?.Invoke()));
+                        DateTime.UtcNow, io, downloaded, InstallStallDetector.ProgressDigits(progressMark?.Invoke()));
                     if (reason != null && !process.HasExited)
                     {
                         try { process.Kill(entireProcessTree: true); } catch { }
@@ -164,6 +169,13 @@ namespace Ven4Tools.Services
                 await Task.Delay(100, CancellationToken.None);
             }
             return null;
+        }
+
+        // Службы спрашиваются через WMI: без срока зависший WMI остановил бы и сторожа, и отмену.
+        private static async Task<long> MsixIoAsync(int wingetPid)
+        {
+            try { return await Task.Run(() => ProcessActivityProbe.MsixIoBytes(wingetPid)).WaitAsync(TimeSpan.FromSeconds(10)); }
+            catch (TimeoutException) { return 0; }
         }
 
         /// <summary>

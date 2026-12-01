@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
-using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Ven4Tools.Models;
@@ -102,36 +101,7 @@ namespace Ven4Tools.Services
                 await process.WaitForExitAsync(timeoutCts.Token);
                 await stderrTask;
 
-                // ANSI-последовательности убираем перед разбором таблицы — как и
-                // остальные разборы вывода winget. Без этого escape-код в начале
-                // строки-разделителя не давал WingetRunner.IsTableSeparator её
-                // распознать, headerPassed оставался false, и поиск возвращал пустой
-                // список при реально найденных пакетах.
-                bool headerPassed = false;
-                foreach (var line in WingetRunner.StripAnsi(output).Split(
-                    new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
-                {
-                    if (!headerPassed)
-                    {
-                        if (WingetRunner.IsTableSeparator(line)) headerPassed = true;
-                        continue;
-                    }
-                    if (string.IsNullOrWhiteSpace(line)) continue;
-
-                    var parts = Regex.Split(line.Trim(), @"\s{2,}");
-                    if (parts.Length < 2) continue;
-
-                    string id = parts[1].Trim();
-                    if (!id.Contains('.')) continue; // настоящие winget ID всегда содержат точку
-
-                    results.Add(new WingetPackage
-                    {
-                        Name    = parts[0].Trim(),
-                        Id      = id,
-                        Version = parts.Length > 2 ? parts[2].Trim() : "",
-                        Source  = parts.Length > 3 ? parts[3].Trim() : "winget"
-                    });
-                }
+                results = ParseSearch(output);
             }
             catch (OperationCanceledException) when (timeoutCts.IsCancellationRequested && !token.IsCancellationRequested)
             {
@@ -155,12 +125,17 @@ namespace Ven4Tools.Services
                 AppLogger.Write($"[WingetService] {logContext}: {ex.Message}");
             }
 
-            return results
-                .GroupBy(p => p.Id)
+            return results;
+        }
+
+        /// <summary>Не более 15 пакетов без повторов; разбор таблицы — общий.</summary>
+        internal static List<WingetPackage> ParseSearch(string output) =>
+            Shared.WingetOutputParser.ParseSearchEntries(output)
+                .GroupBy(e => e.Id, StringComparer.OrdinalIgnoreCase)
                 .Select(g => g.First())
                 .Take(15)
+                .Select(e => new WingetPackage { Name = e.Name, Id = e.Id, Version = e.Version, Source = "winget" })
                 .ToList();
-        }
 
     }
 }

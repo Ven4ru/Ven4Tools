@@ -59,6 +59,7 @@ namespace Ven4Tools.Services
                     shortcuts = DesktopShortcutCleaner.Take();
 
                 var outcome = Describe(await RunProcessAsync(args, log, hardLimit));
+                if (package != null) outcome = SelfUpdateOutcome(package.Value.Id, outcome);
                 if (!outcome.Ok && package is { } p && NeedsUnelevated(outcome.ExitCode)
                     && await RetryUnelevatedAsync(args, p.Verb, p.Id, p.Name, log))
                     outcome = new Outcome(true, false, 0, "");
@@ -83,6 +84,18 @@ namespace Ven4Tools.Services
                 ? "winget не найден или не запустился"
                 : WingetErrorMapper.MapExitCode(exitCode));
         }
+
+        /// <summary>
+        /// winget обновляет сам себя: Windows подготавливает новую версию и закрывает его с кодом
+        /// «прервано», а включает её, когда он больше не запущен, — надёжнее всего после
+        /// перезагрузки. Это не ошибка.
+        /// </summary>
+        internal static Outcome SelfUpdateOutcome(string id, Outcome outcome) =>
+            outcome.ExitCode == ClosedForSelfUpdate && id.Equals("Microsoft.AppInstaller", StringComparison.OrdinalIgnoreCase)
+                ? new Outcome(true, true, outcome.ExitCode, "")
+                : outcome;
+
+        private const int ClosedForSelfUpdate = unchecked((int)0x80004004);
 
         /// <summary>Отказ только из-за прав администратора: без них тот же winget справится.</summary>
         internal static bool NeedsUnelevated(int exitCode) =>
