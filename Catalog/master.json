@@ -7,8 +7,8 @@
       "date": "2026-12-01",
       "addedApps": [],
       "removedApps": [],
-      "message": "AIMP снова устанавливается: прежняя ссылка перестала работать, указана сборка 5.40.2731 с новым хешем. Ven4Control обновлён до 0.7.0. Обновлены версии и размеры девяти программ с «вечными» ссылками: Firefox 161.0, Google Chrome 159.0.8140.0, XnView MP 1.12.3, Visual Studio Code 1.148.0, Docker Desktop 4.100.1, Postman 12.38.6, GitHub Desktop 3.7.1, Telegram 7.4.7, Element 1.12.36. Набор приложений не изменился.",
-      "messageEn": "AIMP installs again: the previous link stopped working, build 5.40.2731 with a new hash is used. Ven4Control updated to 0.7.0. Updated the versions and sizes of nine apps with evergreen links: Firefox 161.0, Google Chrome 159.0.8140.0, XnView MP 1.12.3, Visual Studio Code 1.148.0, Docker Desktop 4.100.1, Postman 12.38.6, GitHub Desktop 3.7.1, Telegram 7.4.7, Element 1.12.36. The set of apps did not change."
+      "message": "AIMP снова устанавливается: прежняя ссылка перестала работать, указана сборка 5.40.2731 с новым хешем. Ven4Control обновлён до 0.7.0. Обновлены версии и размеры девяти программ с «вечными» ссылками: Firefox 161.0, Google Chrome 159.0.8140.0, XnView MP 1.12.3, Visual Studio Code 1.148.0, Docker Desktop 4.101.0, Postman 12.38.6, GitHub Desktop 3.7.1, Telegram 7.4.7, Element 1.12.36. Набор приложений не изменился.",
+      "messageEn": "AIMP installs again: the previous link stopped working, build 5.40.2731 with a new hash is used. Ven4Control updated to 0.7.0. Updated the versions and sizes of nine apps with evergreen links: Firefox 161.0, Google Chrome 159.0.8140.0, XnView MP 1.12.3, Visual Studio Code 1.148.0, Docker Desktop 4.101.0, Postman 12.38.6, GitHub Desktop 3.7.1, Telegram 7.4.7, Element 1.12.36. The set of apps did not change."
     },
     {
       "version": 32,
@@ -778,8 +778,8 @@
       "category": "Разработка",
       "wingetId": "Docker.DockerDesktop",
       "downloadUrl": "https://desktop.docker.com/win/main/amd64/Docker%20Desktop%20Installer.exe",
-      "version": "4.100.1",
-      "size": "598.7 MB",
+      "version": "4.101.0",
+      "size": "575.9 MB",
       "iconUrl": "https://cdn.ven4tools.ru/icons/docker-desktop.png",
       "description": "Контейнеризация приложений для разработки и тестирования.",
       "descriptionEn": "App containerization for development and testing.",
