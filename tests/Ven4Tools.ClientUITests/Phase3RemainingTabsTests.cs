@@ -100,12 +100,23 @@ namespace Ven4Tools.ClientUITests
             return _session!;
         }
 
+        // Сколько ждать, пока кнопка включится ПЕРЕД нажатием. Отдельно от timeoutSec:
+        // вкладка «Лицензия» при каждом показе сама проверяет Windows (WMI
+        // SoftwareLicensingProduct), затем Office (OSPP.VBS до 30 с, а где Office нет,
+        // как на раннере GitHub, — тот же WMI-запрос). На раннере это бывает дольше
+        // 30 с, а проверку запускает уже предыдущий тест («Активация →» из Office).
+        private static readonly TimeSpan ReadyTimeout = TimeSpan.FromSeconds(120);
+
         private static void ClickAndWaitReEnabled(AppSession s, Button btn, int timeoutSec = 30)
         {
             // Вкладка сама запускает проверку при открытии, и кнопка на это время отключена:
-            // Invoke на отключённой кнопке бросает ElementNotEnabledException.
-            Retry.WhileFalse(() => btn.IsEnabled, timeout: TimeSpan.FromSeconds(timeoutSec),
+            // Invoke на отключённой кнопке бросает ElementNotEnabledException (COM 0x80040200),
+            // так прогоны 23.11 и 30.11 и падали. Не дождались — внятное падение, а не Invoke.
+            Retry.WhileFalse(() => btn.IsEnabled, timeout: ReadyTimeout,
                 interval: TimeSpan.FromMilliseconds(300), throwOnTimeout: false);
+            Assert.IsTrue(btn.IsEnabled,
+                $"Кнопка «{btn.Name}» не включилась за {ReadyTimeout.TotalSeconds:0} с: " +
+                "фоновая проверка вкладки, запущенная при её открытии, не завершилась.");
             btn.Invoke();
             Retry.WhileFalse(() => btn.IsEnabled, timeout: TimeSpan.FromSeconds(timeoutSec),
                 interval: TimeSpan.FromMilliseconds(300), throwOnTimeout: false);
