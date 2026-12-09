@@ -8,7 +8,7 @@
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <RootNamespace>Ven4Tools.Linux</RootNamespace>
     <AssemblyName>ven4tools</AssemblyName>
-    <Version>7.1.0</Version>
+    <Version>7.3.0</Version>
     <InvariantGlobalization>false</InvariantGlobalization>
   </PropertyGroup>
 
