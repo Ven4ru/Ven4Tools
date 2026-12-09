@@ -423,8 +423,11 @@ FunctionEnd
 Function .onInstSuccess
   IfSilent 0 silent_relaunch_done
   StrCmp $WasRunning "1" 0 silent_relaunch_done
-    StrCpy $Relaunch "1"
-    Call RelaunchInstalled
+  IfFileExists "$INSTDIR\${EXE_NAME}" 0 silent_relaunch_done
+    ; Через Проводник, а не дочерним процессом установщика: кто ждёт установщик
+    ; вместе с потомками (install.ps1 — Start-Process -Wait), иначе ждал бы, пока
+    ; пользователь не закроет лаунчер. Заодно лаунчер не наследует права установщика.
+    Exec '"$WINDIR\explorer.exe" "$INSTDIR\${EXE_NAME}"'
   silent_relaunch_done:
 FunctionEnd
 
