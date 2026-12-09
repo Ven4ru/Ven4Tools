@@ -81,7 +81,7 @@ namespace Ven4Tools.Services.Diagnostics
             {
                 var scope = new ManagementScope(@"root\CIMV2\Security\MicrosoftTpm");
                 using var searcher = new ManagementObjectSearcher(scope,
-                    new ObjectQuery("SELECT IsEnabled_InitialValue, IsActivated_InitialValue, SpecVersion FROM Win32_Tpm"));
+                    new ObjectQuery("SELECT IsEnabled_InitialValue, IsActivated_InitialValue, SpecVersion FROM Win32_Tpm")).WithTimeout();
                 foreach (ManagementObject tpm in searcher.Get())
                 {
                     using (tpm)
@@ -149,7 +149,7 @@ namespace Ven4Tools.Services.Diagnostics
             {
                 var scope = new ManagementScope(@"root\Microsoft\Windows\Storage");
                 using var searcher = new ManagementObjectSearcher(scope,
-                    new ObjectQuery("SELECT PartitionStyle, Size FROM MSFT_Disk WHERE IsBoot = TRUE"));
+                    new ObjectQuery("SELECT PartitionStyle, Size FROM MSFT_Disk WHERE IsBoot = TRUE")).WithTimeout();
                 foreach (ManagementObject disk in searcher.Get())
                 {
                     using (disk)
@@ -171,7 +171,7 @@ namespace Ven4Tools.Services.Diagnostics
         {
             try
             {
-                using var searcher = new ManagementObjectSearcher("SELECT Name FROM Win32_Processor");
+                using var searcher = new ManagementObjectSearcher("SELECT Name FROM Win32_Processor").WithTimeout();
                 foreach (ManagementObject cpu in searcher.Get())
                     using (cpu) return cpu["Name"]?.ToString()?.Trim();
             }

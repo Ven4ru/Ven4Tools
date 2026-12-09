@@ -1316,6 +1316,10 @@
     "t": "[AppUninstallService] Uninstall command for “{0}” from the user profile started without administrator rights"
   },
   {
+    "s": "[AppUninstallService] Копия деинсталлятора во временной папке: {0} — закрывается",
+    "t": "[AppUninstallService] Uninstaller copy in the temp folder: {0} — closing it"
+  },
+  {
     "s": "[AppUninstallService] Не удалось закрыть «{0}» перед удалением: {1}",
     "t": "[AppUninstallService] Could not close \"{0}\" before uninstalling: {1}"
   },
@@ -1718,6 +1722,10 @@
   {
     "s": "[PresentMon] не запущен: {0}",
     "t": "[PresentMon] not started: {0}"
+  },
+  {
+    "s": "[PresentMon] не запущен: копия недоступна — {0}",
+    "t": "[PresentMon] not started: copy is unavailable — {0}"
   },
   {
     "s": "[PresentMon] не запущен: не удалось подготовить копию — {0}",
@@ -2274,6 +2282,14 @@
   {
     "s": "[Набор] {0}: превышено время ожидания",
     "t": "[Kit] {0}: timed out"
+  },
+  {
+    "s": "[Набор] В папке «{0}» лежат чужие файлы — выгрузка пропущена, папка не тронута",
+    "t": "[Kit] The “{0}” folder contains other files — export skipped, folder left untouched"
+  },
+  {
+    "s": "[Набор] Метка выгрузки не записана: {0}",
+    "t": "[Kit] Export marker not written: {0}"
   },
   {
     "s": "[Набор] Прошлая выгрузка не убрана ({0}): {1}",
@@ -2986,6 +3002,10 @@
   {
     "s": "{0} мс",
     "t": "{0} ms"
+  },
+  {
+    "s": "{0} не выгружены: в выбранной папке уже есть своя папка «{1}». Её не трогали — выберите для набора пустую папку.",
+    "t": "{0} not exported: the selected folder already has its own “{1}” folder. It was left untouched — choose an empty folder for the kit."
   },
   {
     "s": "{0} оп/с · задержка {1}",
@@ -4510,6 +4530,10 @@
   {
     "s": "Деинсталлятор не найден ни в winget, ни в реестре.",
     "t": "No uninstaller found in winget or in the registry."
+  },
+  {
+    "s": "Деинсталлятор прерван: {0} — вероятно, ждёт ответа в своём окне.",
+    "t": "The uninstaller was stopped: {0} — it is probably waiting for input in its window."
   },
   {
     "s": "Деинсталлятор сообщил об успехе, но программа осталась в системе — вероятно, он ждёт ответа в своём окне.",
@@ -10060,6 +10084,10 @@
     "t": "The app is running. Close it and try the installation again."
   },
   {
+    "s": "Программа уже установлена.",
+    "t": "The app is already installed."
+  },
+  {
     "s": "Программа установлена в профиль пользователя — winget не меняет её от имени администратора.",
     "t": "The app is installed in the user profile — winget does not change it as administrator."
   },
@@ -10134,6 +10162,10 @@
   {
     "s": "Профессиональный редактор векторной графики SVG.",
     "t": "Professional SVG vector graphics editor."
+  },
+  {
+    "s": "Профили Wi-Fi",
+    "t": "Wi-Fi profiles"
   },
   {
     "s": "Профили Wi-Fi возвращены: {0}",
@@ -12832,6 +12864,10 @@
     "t": "{0} in the catalog"
   },
   {
+    "s": "в каталоге нет контрольной суммы — установщик из кэша не запущен",
+    "t": "no checksum in the catalog — the cached installer was not started"
+  },
+  {
     "s": "в каталоге нет пакета",
     "t": "no package in the catalog"
   },
@@ -13134,6 +13170,10 @@
   {
     "s": "код выхода {0}",
     "t": "exit code {0}"
+  },
+  {
+    "s": "контрольная сумма установщика не сошлась",
+    "t": "installer checksum mismatch"
   },
   {
     "s": "копия клиента не совпала с оригиналом ({0})",
@@ -13864,6 +13904,18 @@
     "t": "the setup exited with code {0}"
   },
   {
+    "s": "установщик завис и прерван",
+    "t": "the installer hung and was stopped"
+  },
+  {
+    "s": "установщик из кэша не скопирован для запуска",
+    "t": "the cached installer could not be copied for launch"
+  },
+  {
+    "s": "установщик не запустился",
+    "t": "the installer did not start"
+  },
+  {
     "s": "файл {0}",
     "t": "file {0}"
   },
@@ -14258,6 +14310,10 @@
   {
     "s": "⏱️ Установка Chocolatey превысила таймаут {0} мин — прервана",
     "t": "⏱️ Chocolatey installation exceeded the {0} min timeout — aborted"
+  },
+  {
+    "s": "⏱️ Установщик {0} прерван: {1}",
+    "t": "⏱️ Installer {0} stopped: {1}"
   },
   {
     "s": "⏳ Windows Installer занят другой установкой — ждём до {0} мин",
@@ -15170,6 +15226,10 @@
   {
     "s": "⚠️ Пробный период — активация ещё не выполнена",
     "t": "⚠️ Trial period — not activated yet"
+  },
+  {
+    "s": "⚠️ Проверка лицензии Windows не уложилась во время",
+    "t": "⚠️ Windows license check timed out"
   },
   {
     "s": "⚠️ Проверка не завершилась",

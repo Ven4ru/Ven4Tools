@@ -29,10 +29,12 @@ namespace Ven4Tools.Services
         // наверняка ждёт ответа в окне — дальше ждать бесполезно.
         internal static readonly TimeSpan WingetUninstallIdle = TimeSpan.FromMinutes(4);
 
-        // Сколько ждём копию деинсталлятора во временной папке (NSIS копирует себя в
-        // %TEMP%\~nsu*.tmp и сразу возвращает управление) и сколько ждём, пока запись
-        // программы исчезнет из реестра.
-        private static readonly TimeSpan TempUninstallerWait = TimeSpan.FromMinutes(2);
+        // Деинсталлятор и его копию во временной папке (NSIS копирует себя в %TEMP%\~nsu*.tmp
+        // и сразу возвращает управление) ждём, пока они работают, — сторожем простоя с
+        // пределами WingetUninstallIdle/WingetUninstallTimeout. Замер ввода-вывода — раз в
+        // полминуты, как у сторожа winget.
+        private static readonly TimeSpan UninstallSampleInterval = TimeSpan.FromSeconds(30);
+        // Сколько ждём, пока запись программы исчезнет из реестра.
         private static readonly TimeSpan RegistryGoneWait = TimeSpan.FromSeconds(30);
         // Сколько ещё ждём деинсталлятор после того, как запись программы пропала из
         // реестра. AnyDesk (стенд 17.10.2026) всё удаляет за полминуты, а потом держит
@@ -62,7 +64,7 @@ namespace Ven4Tools.Services
                 await Task.Run(() => CloseRunningProgram(displayName));
             var result = await UninstallCoreAsync(wingetId, displayName, wasInRegistry);
 
-            await WaitForTempUninstallersAsync(startedUtc, TempUninstallerWait);
+            await WaitForTempUninstallersAsync(startedUtc);
 
             if (result.Ok && wasInRegistry && !await GoneFromRegistryAsync(displayName))
                 result = UninstallResult.Fail(
@@ -259,15 +261,39 @@ namespace Ven4Tools.Services
             return list;
         }
 
-        private static async Task WaitForTempUninstallersAsync(DateTime sinceUtc, TimeSpan limit)
+        /// <summary>
+        /// Ждёт копии деинсталлятора во временной папке, пока они работают. Раньше срок был
+        /// жёсткий — 2 минуты: удаление большой программы NSIS на медленном диске копия
+        /// не успевала, её убивали посреди работы, и программа оставалась удалённой
+        /// наполовину. Теперь ждём, пока копии читают или пишут на диск, — как удаление
+        /// через winget: <see cref="WingetUninstallIdle"/> без работы или
+        /// <see cref="WingetUninstallTimeout"/> всего.
+        /// </summary>
+        private static async Task WaitForTempUninstallersAsync(DateTime sinceUtc)
         {
-            var deadline = DateTime.UtcNow + limit;
-            while (DateTime.UtcNow < deadline)
+            var detector = new InstallStallDetector(DateTime.UtcNow, WingetUninstallIdle, WingetUninstallTimeout);
+            var nextSample = DateTime.UtcNow;
+            while (true)
             {
                 var running = TempUninstallers(sinceUtc);
-                int count = running.Count;
-                foreach (var p in running) p.Dispose();
-                if (count == 0) return;
+                bool sample = DateTime.UtcNow >= nextSample;
+                long io = 0;
+                foreach (var p in running)
+                {
+                    if (sample)
+                        try { io += await Task.Run(() => ProcessActivityProbe.Sample(p.Id, null)); } catch { }
+                    p.Dispose();
+                }
+                if (running.Count == 0) return;
+                if (sample)
+                {
+                    nextSample = DateTime.UtcNow + UninstallSampleInterval;
+                    if (detector.Observe(DateTime.UtcNow, io + ProcessActivityProbe.MsiIoBytes()) is { } reason)
+                    {
+                        AppLogger.Write($"[AppUninstallService] Копия деинсталлятора во временной папке: {reason} — закрывается");
+                        return;
+                    }
+                }
                 await Task.Delay(2000);
             }
         }
@@ -821,20 +847,33 @@ namespace Ven4Tools.Services
             if (p == null) return (false, "Деинсталлятор не запустился.");
             using (p)
             {
-                try
+                // Раньше — жёсткие 2 минуты: Inno (у всех деинсталляторов Inno из HKLM путь
+                // прямой) ждёт свою вторую копию, и удаление большой игры или программы на
+                // HDD обрывалось посреди работы — файлы наполовину удалены, запись в реестре
+                // осталась. Теперь ждём, пока он работает, — как удаление через winget.
+                var detector = new InstallStallDetector(DateTime.UtcNow, WingetUninstallIdle, WingetUninstallTimeout);
+                var nextSample = DateTime.UtcNow;
+                while (!p.HasExited)
                 {
-                    using var cts = CancellationTokenSource.CreateLinkedTokenSource(hung);
-                    cts.CancelAfter(TimeSpan.FromSeconds(120));
-                    await p.WaitForExitAsync(cts.Token);
-                }
-                catch (OperationCanceledException)
-                {
-                    // entireProcessTree: деинсталляторы (msiexec /x, NSIS/Inno /S) порождают
-                    // дочерние процессы — как и везде в кодовой базе при таймауте/отмене.
-                    try { p.Kill(entireProcessTree: true); } catch { }
-                    // Программа уже удалена, деинсталлятор только ждал нажатия «OK».
-                    if (hung.IsCancellationRequested) return (true, null);
-                    return (false, "Деинсталлятор не завершился за 2 минуты — вероятно, ждёт ответа в своём окне.");
+                    if (hung.IsCancellationRequested)
+                    {
+                        // entireProcessTree: деинсталляторы (msiexec /x, NSIS/Inno /S) порождают
+                        // дочерние процессы — как и везде в кодовой базе при таймауте/отмене.
+                        try { p.Kill(entireProcessTree: true); } catch { }
+                        // Программа уже удалена, деинсталлятор только ждал нажатия «OK».
+                        return (true, null);
+                    }
+                    if (DateTime.UtcNow >= nextSample)
+                    {
+                        nextSample = DateTime.UtcNow + UninstallSampleInterval;
+                        long io = await Task.Run(() => ProcessActivityProbe.Sample(p.Id, null) + ProcessActivityProbe.MsiIoBytes());
+                        if (detector.Observe(DateTime.UtcNow, io) is { } reason && !p.HasExited)
+                        {
+                            try { p.Kill(entireProcessTree: true); } catch { }
+                            return (false, $"Деинсталлятор прерван: {reason} — вероятно, ждёт ответа в своём окне.");
+                        }
+                    }
+                    await Task.Delay(200, CancellationToken.None);
                 }
                 // 3010 = ERROR_SUCCESS_REBOOT_REQUIRED, 1641 = ERROR_SUCCESS_REBOOT_INITIATED —
                 // удаление прошло успешно

@@ -389,6 +389,14 @@ namespace Ven4Tools.Services
                         })).ConfigureAwait(false);
                         break;
                     case CleanupMethod.UpdateCache:
+                        // Остановка wuauserv и BITS посреди фоновой загрузки или установки
+                        // обновлений оборвала бы её, а скачанное наполовину стёрлось бы —
+                        // та же проверка, что у очистки кэша в SystemHealthService.
+                        if (WindowsUpdate.WindowsUpdateService.IsWindowsUpdateBusy)
+                        {
+                            AppLogger.Write("Идёт операция с обновлениями Windows — кэш не очищен");
+                            break;
+                        }
                         progress?.Report(Tr("Удаление кэша обновлений…"));
                         await TryStepAsync(() => Task.Run(() =>
                         {

@@ -47,6 +47,12 @@ namespace Ven4Tools.Services
         /// </summary>
         public const int SystemNotSupported = unchecked((int)0x8A150113);
 
+        /// <summary>APPINSTALLER_CLI_ERROR_NO_APPLICATIONS_FOUND: пакета нет в источнике.</summary>
+        public const int PackageNotFound = unchecked((int)0x8A150014);
+
+        /// <summary>APPINSTALLER_CLI_ERROR_PACKAGE_ALREADY_INSTALLED: пакет уже установлен.</summary>
+        public const int PackageAlreadyInstalled = unchecked((int)0x8A150061);
+
         /// <summary>INSTALL_DEPENDENCIES: не встали зависимости пакета.</summary>
         public const int DependenciesFailed = unchecked((int)0x8A150110);
 
@@ -69,11 +75,12 @@ namespace Ven4Tools.Services
             { unchecked((int)0x8A150005), "Операция winget прервана сигналом завершения." },
             { NoApplicableInstaller, "Ни один установщик пакета не подходит для этой системы." },
             { unchecked((int)0x8A150011), "Хеш установщика не совпал с ожидаемым — повреждённая загрузка или изменённый пакет." },
-            { unchecked((int)0x8A150014), "Пакет не найден в источнике или недоступен для этой системы." },
+            { PackageNotFound, "Пакет не найден в источнике или недоступен для этой системы." },
             { unchecked((int)0x8A150019), "Отказано в доступе — команда требует прав администратора." },
             { unchecked((int)0x8A15002B), "Обновление недоступно — версия в источнике не подходит для данной системы." },
             { unchecked((int)0x8A15002C), "Обновление части пакетов завершилось с ошибками." },
             { unchecked((int)0x8A15004F), "Установленная версия не старее предлагаемой." },
+            { PackageAlreadyInstalled, "Программа уже установлена." },
             { InstallLocationRequired, "Пакет требует явно указать папку установки." },
             { AdminContextProhibited, "Программа установлена в профиль пользователя — winget не меняет её от имени администратора." },
             { InstallerProhibitsElevation, "Установщик нельзя запускать от имени администратора." },
@@ -118,8 +125,13 @@ namespace Ven4Tools.Services
         /// </summary>
         public static WingetFailureAction ClassifyInstallFailure(int exitCode) => exitCode switch
         {
-            // Уже стоит эта или более новая версия — ставить нечего.
-            unchecked((int)0x8A15010D) or unchecked((int)0x8A15010E) or unchecked((int)0x8A15004F)
+            // Уже стоит эта или более новая версия — ставить нечего. `winget install` уже
+            // установленной программы сам переходит к обновлению и, если новее нет, отвечает
+            // UPDATE_NOT_APPLICABLE (0x8A15002B); с --no-upgrade — PACKAGE_ALREADY_INSTALLED
+            // (0x8A150061). Раньше оба вели в следующий источник: Chocolatey ставил поверх
+            // вторую копию, а прямая ссылка качала установщик заново.
+            unchecked((int)0x8A15010D) or unchecked((int)0x8A15010E) or unchecked((int)0x8A15004F) or
+            unchecked((int)0x8A15002B) or PackageAlreadyInstalled
                 => WingetFailureAction.AlreadyInstalled,
             // Программа или её файлы заняты, нет места, установку отменили —
             // у других источников будет та же причина.

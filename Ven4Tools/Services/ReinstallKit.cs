@@ -132,8 +132,12 @@ namespace Ven4Tools.Services
         private static async Task ExportDriversAsync(string root, IKitCommandRunner runner, Result result, CancellationToken ct)
         {
             string folder = Path.Combine(root, DriversFolderName);
-            ClearPreviousExport(folder);
-            Directory.CreateDirectory(folder);
+            if (!PrepareExportFolder(root, folder))
+            {
+                result.Drivers = 0;
+                result.Warnings.Add(ForeignFolderWarning(DriversFolderName, "Драйверы"));
+                return;
+            }
 
             // Драйверы одной видеокарты — это гигабайты; на заполненной флешке pnputil
             // выгрузил бы часть и остановился с ничего не объясняющим кодом.
@@ -182,8 +186,12 @@ namespace Ven4Tools.Services
         private static async Task ExportWifiAsync(string root, IKitCommandRunner runner, Result result, CancellationToken ct)
         {
             string folder = Path.Combine(root, WifiFolderName);
-            ClearPreviousExport(folder);
-            Directory.CreateDirectory(folder);
+            if (!PrepareExportFolder(root, folder))
+            {
+                result.WifiProfiles = 0;
+                result.Warnings.Add(ForeignFolderWarning(WifiFolderName, "Профили Wi-Fi"));
+                return;
+            }
             // key=clear: без него профиль переносится без пароля и на новой системе бесполезен.
             var (code, _) = await runner.RunAsync(
                 KitCommands.Netsh, new[] { "wlan", "export", "profile", "key=clear", "folder=" + folder },
@@ -197,26 +205,57 @@ namespace Ven4Tools.Services
                 // код) — это уже не «профилей нет», и молчать об этом нельзя.
                 if (code < 0)
                     result.Warnings.Add("Профили Wi-Fi не выгружены: netsh не ответил. Проверьте, что служба беспроводной сети работает, и соберите набор ещё раз.");
-                try { Directory.Delete(folder); } catch { /* папка непуста или занята — оставляем */ }
+                try
+                {
+                    File.Delete(Path.Combine(folder, ExportMarkerFileName));
+                    Directory.Delete(folder);
+                }
+                catch { /* папка непуста или занята — оставляем */ }
             }
         }
 
+        /// <summary>Метка «эту папку создала выгрузка набора» — только такую можно очищать.</summary>
+        internal const string ExportMarkerFileName = ".ven4tools-kit";
+
         /// <summary>
-        /// Убирает выгруженное прошлой сборкой в ту же папку. Иначе в набор попали бы
-        /// драйверы и сети, которых на компьютере уже нет, а счёт выгруженного был бы завышен.
-        /// Удаляются только файлы тех видов, которые кладёт сама выгрузка.
+        /// Готовит папку выгрузки. Выгруженное прошлой сборкой убирается — иначе в набор
+        /// попали бы драйверы и сети, которых на компьютере уже нет. Но только своё:
+        /// раньше папка удалялась целиком, и если набор собирали в корень флешки или в
+        /// «Документы», молча пропадала чужая папка Drivers или WiFi со всем содержимым.
+        /// Своя — с меткой или рядом с файлом запуска прошлого набора (наборы до метки).
+        /// false — в папке лежит чужое, выгрузку пропускаем и ничего не трогаем.
         /// </summary>
-        private static void ClearPreviousExport(string folder)
+        internal static bool PrepareExportFolder(string root, string folder)
         {
             try
             {
-                if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+                if (Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any())
+                {
+                    if (!IsOwnExportFolder(root, folder))
+                    {
+                        AppLogger.Write($"[Набор] В папке «{folder}» лежат чужие файлы — выгрузка пропущена, папка не тронута");
+                        return false;
+                    }
+                    Directory.Delete(folder, recursive: true);
+                }
             }
             catch (Exception ex)
             {
                 AppLogger.Write($"[Набор] Прошлая выгрузка не убрана ({Path.GetFileName(folder)}): {ex.Message}");
             }
+            Directory.CreateDirectory(folder);
+            try { File.WriteAllText(Path.Combine(folder, ExportMarkerFileName), ""); }
+            catch (Exception ex) { AppLogger.Write($"[Набор] Метка выгрузки не записана: {ex.Message}"); }
+            return true;
         }
+
+        private static bool IsOwnExportFolder(string root, string folder) =>
+            File.Exists(Path.Combine(folder, ExportMarkerFileName)) ||
+            File.Exists(Path.Combine(root, LauncherFileName)) && File.Exists(Path.Combine(root, AnswerFileName));
+
+        private static string ForeignFolderWarning(string folderName, string what) =>
+            $"{what} не выгружены: в выбранной папке уже есть своя папка «{folderName}». " +
+            "Её не трогали — выберите для набора пустую папку.";
 
         /// <summary>
         /// Делит установленное вне каталога на то, что вернёт winget, и то, что придётся

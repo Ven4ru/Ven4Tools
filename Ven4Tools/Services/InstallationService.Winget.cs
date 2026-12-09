@@ -111,8 +111,13 @@ namespace Ven4Tools.Services
                 // «winget завершился с кодом -1» было бы прямой неправдой — причина
                 // такого источника уже отдельно записана в лог выше по стеку.
                 if (wingetRun.ExitCode == -1) continue;
-                lastFailureDetail = WingetErrorMapper.MapExitCode(wingetRun.ExitCode);
-                Log($"❌ Winget ({wsrc}, {primaryId}): {lastFailureDetail}");
+                string detail = WingetErrorMapper.MapExitCode(wingetRun.ExitCode);
+                Log($"❌ Winget ({wsrc}, {primaryId}): {detail}");
+                // Каталог передаёт источники «winget, msstore»: магазин по обычному ID почти
+                // всегда отвечает «не найден», и раньше это затирало настоящую причину отказа
+                // winget (хеш, сеть) в блоке «Не установлено».
+                if (lastFailureDetail == null || wingetRun.ExitCode != WingetErrorMapper.PackageNotFound)
+                    lastFailureDetail = detail;
             }
             return SourceAttempt.Failed(lastFailureDetail);
         }
