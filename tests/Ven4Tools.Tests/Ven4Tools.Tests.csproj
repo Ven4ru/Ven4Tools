@@ -38,6 +38,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Логика автообновления Linux-версии: без Avalonia, проверяется здесь же. -->
+    <Compile Include="..\..\linux\Ven4Tools.Linux\Services\LinuxReleaseLogic.cs" Link="Linux\LinuxReleaseLogic.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Include="..\..\Catalog\master.json" Link="Fixtures\master.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\Catalog\master.json.sig" Link="Fixtures\master.json.sig" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Fixtures\version-manifest-sample.json" CopyToOutputDirectory="PreserveNewest" />
