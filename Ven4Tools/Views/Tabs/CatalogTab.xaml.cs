@@ -17,6 +17,9 @@ namespace Ven4Tools.Views.Tabs
         private readonly CatalogViewModel _viewModel = new();
         private bool _initialized;
         private bool _eventsSubscribed;
+        private bool _settingsSubscribed;
+        // Профиль меняли, пока вкладка была выгружена, — фильтры применяются при возврате.
+        private bool _profileDirty;
         private int _lastSourceOrderVersion = SourceOrderService.Version;
         private Action? _profileChangedHandler;
         private bool _availabilityShutdownHooked;
@@ -37,7 +40,11 @@ namespace Ven4Tools.Views.Tabs
             _viewModel.OwnerWindowProvider = () => Window.GetWindow(this);
             Content = new CatalogCardsView(_viewModel.CategoryHeaders);
 
-            _profileChangedHandler = () => Dispatcher.Invoke(_viewModel.ApplyProfileFilters);
+            _profileChangedHandler = () => Dispatcher.Invoke(() =>
+            {
+                if (IsLoaded) _viewModel.ApplyProfileFilters();
+                else _profileDirty = true;
+            });
 
             Loaded += (_, _) => TabInitGuard.RunSync(OnTabLoaded,
                 "CatalogTab.OnTabLoaded");
@@ -45,8 +52,6 @@ namespace Ven4Tools.Views.Tabs
             {
                 if (_eventsSubscribed)
                 {
-                    ProfileService.Changed     -= _profileChangedHandler;
-                    AppSettings.Changed        -= OnAppSettingsChanged;
                     SourceOrderService.Changed -= _viewModel.OnSourceOrderChanged;
                     _eventsSubscribed = false;
                 }
@@ -59,10 +64,23 @@ namespace Ven4Tools.Views.Tabs
             // подписываемся только один раз, иначе обработчики дублируются.
             if (!_eventsSubscribed)
             {
-                ProfileService.Changed     += _profileChangedHandler;
-                AppSettings.Changed        += OnAppSettingsChanged;
                 SourceOrderService.Changed += _viewModel.OnSourceOrderChanged;
                 _eventsSubscribed = true;
+            }
+            // Профиль и настройки — на весь сеанс (вкладка кэшируется и живёт столько же).
+            // Раньше и от них отписывались в Unloaded: вкладки показываются по одной, и
+            // смена области каталога или таймаутов в «Настройках» (и «Импорт настроек»)
+            // уходила в пустоту — каталог жил по-старому до перезапуска.
+            if (!_settingsSubscribed)
+            {
+                ProfileService.Changed += _profileChangedHandler;
+                AppSettings.Changed    += OnAppSettingsChanged;
+                _settingsSubscribed = true;
+            }
+            if (_profileDirty)
+            {
+                _profileDirty = false;
+                _viewModel.ApplyProfileFilters();
             }
             // Отменяем ретраи доступности при закрытии окна (вкладка кэшируется и
             // переиспользуется, поэтому привязываемся к закрытию окна, а не к Unloaded).
