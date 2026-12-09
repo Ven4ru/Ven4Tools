@@ -63,6 +63,9 @@ namespace Ven4Tools.ViewModels
                 SetField(ref _paranoidMode, value);
                 ProfileService.Current.ParanoidMode = value;
                 ProfileService.Save();
+                // Как у соседних режимов: иначе плашка рядом продолжала писать
+                // «Интернет доступен», хотя связь в этом режиме не проверяется.
+                UpdateConnectivityStatus();
             }
         }
 
