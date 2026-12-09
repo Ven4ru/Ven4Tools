@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Threading;
@@ -67,7 +68,10 @@ namespace Ven4Tools.Services
             IsExtended = false;
             _session = new OverlaySessionMax();
             _cpuLoad.Clear(); _gpuLoad.Clear();
-            bool fps = PresentMonService.Instance.Start();
+            // Запуск счётчика (копия и проверка подписи с отзывом по сети) — в фоне: в потоке
+            // окна нажатие горячей клавиши в игре замораживало клиент и оверлей.
+            bool fps = PresentMonService.FindExecutable() != null;
+            if (fps) _ = Task.Run(PresentMonService.Instance.Start);
             _window = new OverlayWindow();
             _window.SetLines(new[] { fps ? "FPS  …" : NoFpsText() });
             _window.Show();
@@ -101,8 +105,9 @@ namespace Ven4Tools.Services
                 // PresentMon мог закрыться сам (сбой, чужой «убить процесс») — установлен,
                 // значит, поднять снова, а не просить поставить его ещё раз.
                 if (!PresentMonService.Instance.IsRunning && PresentMonService.FindExecutable() != null)
-                    PresentMonService.Instance.Start();
-                bool counter = PresentMonService.Instance.IsRunning;
+                    _ = Task.Run(PresentMonService.Instance.Start);
+                // Пока идёт запуск (проверка подписи — секунды без сети), не «не запустился».
+                bool counter = PresentMonService.Instance.IsRunning || PresentMonService.Instance.IsStarting;
                 int pid = ForegroundProcessId();
                 var (frames, recent) = counter
                     ? PresentMonService.Instance.StatsFor(pid, ProcessExeName(pid))
