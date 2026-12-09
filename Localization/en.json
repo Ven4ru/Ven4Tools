@@ -9632,6 +9632,10 @@
     "t": "Previous Windows version (Windows.old)"
   },
   {
+    "s": "Прервано",
+    "t": "Aborted"
+  },
+  {
     "s": "Прервать",
     "t": "Abort"
   },
@@ -12168,6 +12172,10 @@
     "t": "Installing components from setup"
   },
   {
+    "s": "Установка лаунчера",
+    "t": "Installing the launcher"
+  },
+  {
     "s": "Установка не выполнена",
     "t": "Installation not completed"
   },
@@ -14282,6 +14290,10 @@
   {
     "s": "⏭ Исключено из автообновления: {0}",
     "t": "⏭ Excluded from auto-update: {0}"
+  },
+  {
+    "s": "⏱ Загрузка прервана: операция не уложилась в отведённое время. Нажмите «Установить» ещё раз",
+    "t": "⏱ Download aborted: the operation timed out. Press “Install” again"
   },
   {
     "s": "⏱️ Choco: установка «{0}» превысила таймаут {1} мин — прервана",

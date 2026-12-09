@@ -192,6 +192,7 @@ Var UpdateMode   ; "1" — тихое самообновление (/UPDATE)
 Var WaitPid      ; PID процесса лаунчера, завершения которого ждём (/WAITPID=)
 Var Relaunch     ; "1" — перезапустить лаунчер после установки (/RELAUNCH)
 Var RemoveData   ; "1" — при удалении стереть пользовательские данные (перед этим — откат «Персонализации»)
+Var WasRunning   ; "1" — лаунчер работал до обычной установки поверх (перезапуск после тихой)
 
 Function .onInit
   StrCpy $UpdateMode "0"
@@ -415,6 +416,21 @@ Function RelaunchInstalled
   relaunch_skip:
 FunctionEnd
 
+; Тихая установка поверх работавшего лаунчера — запускаем его обратно, когда
+; отработали ВСЕ секции: задания install-winget/chocolatey.pending пишут секции
+; после основной, и запущенный раньше лаунчер мог их не увидеть. В обычной
+; установке запуск решает пользователь на последней странице.
+Function .onInstSuccess
+  IfSilent 0 silent_relaunch_done
+  StrCmp $WasRunning "1" 0 silent_relaunch_done
+  IfFileExists "$INSTDIR\${EXE_NAME}" 0 silent_relaunch_done
+    ; Через Проводник, а не дочерним процессом установщика: кто ждёт установщик
+    ; вместе с потомками (install.ps1 — Start-Process -Wait), иначе ждал бы, пока
+    ; пользователь не закроет лаунчер. Заодно лаунчер не наследует права установщика.
+    Exec '"$WINDIR\explorer.exe" "$INSTDIR\${EXE_NAME}"'
+  silent_relaunch_done:
+FunctionEnd
+
 ; Итог самообновления для лаунчера: $R9 — код возврата (0, 3, 4, 5).
 Function WriteUpdateResult
   WriteRegStr HKCU "${LANG_KEY}" "${UPDATE_RESULT_VALUE}" "$R9;${VERSION}"
@@ -604,6 +620,16 @@ Section "$(NAME_SecMain)" SEC_MAIN
   Goto section_done
 
   normal_install:
+  ; Был ли лаунчер запущен: тихая установка поверх (winget upgrade, install.ps1)
+  ; закрывает его и раньше не запускала обратно — лаунчер из трея пропадал до
+  ; следующего входа в систему.
+  StrCpy $WasRunning "0"
+  nsExec::ExecToStack 'cmd /c tasklist /FI "IMAGENAME eq ${EXE_NAME}" /NH /FO CSV | find /I "${EXE_NAME}"'
+  Pop $R3
+  Pop $R4
+  StrCmp $R3 "0" 0 +2
+    StrCpy $WasRunning "1"
+
   ; Закрываем работающий лаунчер (переустановка поверх) и ждём, пока процесс
   ; действительно завершится. nsExec прячет окно консоли taskkill.
   nsExec::Exec 'taskkill /f /im "${EXE_NAME}"'
@@ -804,6 +830,9 @@ Section "Uninstall"
 
   ; Реестр: автозапуск, запись в «Программы и компоненты», выбор языка
   DeleteRegValue HKCU "${RUN_KEY}" "${RUN_VALUE}"
+  ; Отметку «выключено» из «Автозагрузки» Диспетчера задач установщик сам снимает
+  ; (секция автозапуска), а удаление оставляло её в реестре.
+  DeleteRegValue HKCU "${RUN_APPROVED_KEY}" "${RUN_VALUE}"
   DeleteRegValue HKCU "${RUN_KEY}" "Ven4ToolsEars"
   DeleteRegValue HKCU "${RUN_KEY}" "Ven4ToolsStart"
   ; Продолжение установки после обновления Windows (версия для Windows 10 без обновлений):

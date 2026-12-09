@@ -35,7 +35,7 @@ namespace Ven4Tools.Launcher
                     // проверяла занятость и перехватывала источник отмены у идущей
                     // операции (например, у тихого автообновления из трея).
                     using var updateLease = TryBeginOperation(
-                        "Обновление клиента", TimeSpan.FromMinutes(30));
+                        "Обновление клиента", ClientDownloadTimeout);
                     if (updateLease == null) return;
 
                     AddLog($"⬆ Обновление клиента до {_selectedVersion.Version}...");
@@ -68,7 +68,7 @@ namespace Ven4Tools.Launcher
             // HttpClient с Timeout=Infinite может ждать байты бесконечно, и кнопка
             // «Отмена» — единственный выход. См. тот же паттерн в LauncherUpdateService.
             using var downloadLease = TryBeginOperation(
-                "Загрузка клиента", TimeSpan.FromMinutes(30));
+                "Загрузка клиента", ClientDownloadTimeout);
             if (downloadLease == null) return;
 
             AddLog($"📥 Загрузка клиента {_selectedVersion.Version}...");
@@ -155,6 +155,14 @@ namespace Ven4Tools.Launcher
             var win = new CrashReportWindow(report) { Owner = this };
             win.ShowDialog();
         }
+
+        /// <summary>
+        /// Общий лимит операции загрузки клиента — только от бесконечной «струйки»:
+        /// зависшее соединение ловит детектор простоя FallbackDownloader (заголовки
+        /// 30 с, данные 15 с). Прежние 30 минут обрывали живую загрузку архива на
+        /// канале медленнее ~47 КБ/с, и она каждый раз начиналась заново.
+        /// </summary>
+        internal static readonly TimeSpan ClientDownloadTimeout = TimeSpan.FromHours(3);
 
         private void BtnCancelDownload_Click(object sender, RoutedEventArgs e)
         {

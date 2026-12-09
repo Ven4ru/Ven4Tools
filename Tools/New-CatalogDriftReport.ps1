@@ -105,6 +105,36 @@ function ConvertTo-ComparableVersion {
     return ($parts -join '.')
 }
 
+function Get-VersionParts {
+    <#
+        Компоненты первой версиеподобной последовательности БЕЗ отбрасывания
+        хвостовых нулей: «1.148.0» -> 1, 148, 0. Нужны для проверки «вендор
+        дописал номер сборки»: по нормализованному «1.148» за неё сходил и
+        патч-выпуск «1.148.2».
+    #>
+    param([string]$Value)
+
+    if ([string]::IsNullOrWhiteSpace($Value)) { return $null }
+    $match = [regex]::Match($Value, '\d+(?:\.\d+)*')
+    if (-not $match.Success) { return $null }
+    $parts = [System.Collections.Generic.List[string]]::new()
+    foreach ($part in $match.Value.Split('.')) {
+        $parts.Add(([long]$part).ToString())
+    }
+    return ,$parts.ToArray()
+}
+
+function Test-VersionPrefix {
+    <# Короткая версия — начало длинной по целым компонентам: «4.92.0» и «4.92.0.240144». #>
+    param([string[]]$Short, [string[]]$Long)
+
+    if ($null -eq $Short -or $null -eq $Long -or $Long.Count -le $Short.Count) { return $false }
+    for ($i = 0; $i -lt $Short.Count; $i++) {
+        if ($Short[$i] -ne $Long[$i]) { return $false }
+    }
+    return $true
+}
+
 # Установщики-обёртки: ProductVersion у них принадлежит самой обёртке (7-Zip SFX у
 # Firefox, Inno Setup у Lunacy), а не приложению, и с версией каталога не совпадёт
 # никогда. Для них версия сверяется только по адресу после редиректов.
@@ -126,21 +156,34 @@ function Test-VersionMatches {
     if (-not $normalizedCatalog) { return $true }
 
     if (-not [string]::IsNullOrWhiteSpace($FinalUrl)) {
-        $pattern = '(?<![\d.])' + [regex]::Escape($normalizedCatalog) + '(?![\d])'
+        # Версия в адресе должна стоять целиком: допускаются только хвостовые «.0»
+        # («161» из «161.0» находит «161.0»), но не следующий компонент. Раньше
+        # хватало «не цифры» после версии, и «1.148» (из «1.148.0») находилось
+        # в «…-1.148.2.exe» — патч-выпуски откреплённых записей не всплывали.
+        $pattern = '(?<![\d.])' + [regex]::Escape($normalizedCatalog) + '(?:\.0+)*(?!\d|\.\d)'
         if ([regex]::IsMatch($FinalUrl, $pattern)) { return $true }
     }
 
     if ($WrapperVersionIds -contains $Id) {
-        # Версии обёртки верить нельзя. Если в адресе есть версиеподобная
+        # Версии обёртки верить нельзя. Если в пути адреса есть версиеподобная
         # последовательность, а версии каталога в нём нет — вендор выложил новую.
-        return -not [regex]::IsMatch([string]$FinalUrl, '\d+\.\d+\.\d+')
+        # Достаточно двух компонентов: мажорные выпуски Firefox имеют вид «162.0»,
+        # и прежнее требование X.Y.Z их не видело никогда.
+        $path = [string]$FinalUrl
+        $uri = $null
+        if ([Uri]::TryCreate($path, [UriKind]::Absolute, [ref]$uri)) { $path = $uri.AbsolutePath }
+        return -not [regex]::IsMatch($path, '\d+\.\d+')
     }
 
     $normalizedActual = ConvertTo-ComparableVersion $Actual
     if (-not $normalizedActual) { return $true }
     if ($normalizedCatalog -eq $normalizedActual) { return $true }
-    if ($normalizedActual.StartsWith($normalizedCatalog + '.')) { return $true }
-    if ($normalizedCatalog.StartsWith($normalizedActual + '.')) { return $true }
+    # Дописанный номер сборки сверяется по исходным компонентам, без отбрасывания
+    # нулей: «1.148.0» и «1.148.2» — разные версии, «4.92.0» и «4.92.0.240144» — одна.
+    $catalogParts = Get-VersionParts $Catalog
+    $actualParts = Get-VersionParts $Actual
+    if (Test-VersionPrefix -Short $catalogParts -Long $actualParts) { return $true }
+    if (Test-VersionPrefix -Short $actualParts -Long $catalogParts) { return $true }
     return $false
 }
 

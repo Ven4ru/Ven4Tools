@@ -55,6 +55,7 @@ public partial class App : Application
         if (Environment.GetEnvironmentVariable("VEN4TOOLS_UI_TEST") == "1")
         {
             base.OnStartup(e);
+            ShowMainWindow();
             return;
         }
 
@@ -89,11 +90,11 @@ public partial class App : Application
         if (installFromPath != null)
         {
             CliInstallRunner.AttachParentConsoleIfNeeded();
-            _mutex = new Mutex(true, "Ven4Tools.Launcher.SingleInstance", out bool createdNewCli);
+            _mutex = TryCreateSingleInstanceMutex(out bool createdNewCli);
             if (!createdNewCli)
             {
                 Console.Error.WriteLine(Tr("Ven4Tools Launcher уже запущен."));
-                _mutex.Dispose();
+                _mutex?.Dispose();
                 _mutex = null;
                 Shutdown(3);
                 return;
@@ -124,7 +125,7 @@ public partial class App : Application
             return;
         }
 
-        _mutex = new Mutex(true, "Ven4Tools.Launcher.SingleInstance", out bool createdNew);
+        _mutex = TryCreateSingleInstanceMutex(out bool createdNew);
 
         if (!createdNew)
         {
@@ -133,7 +134,7 @@ public partial class App : Application
                 "Уже запущен",
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
-            _mutex.Dispose();
+            _mutex?.Dispose();
             // Обнуляем поле: иначе OnExit вызовет ReleaseMutex() на уже освобождённом
             // мьютексе → ObjectDisposedException.
             _mutex = null;
@@ -142,7 +143,20 @@ public partial class App : Application
         }
 
         base.OnStartup(e);
+        ShowMainWindow();
     }
+
+    /// <summary>
+    /// Главное окно создаётся явно, а не через StartupUri в App.xaml. Shutdown()
+    /// внутри OnStartup лишь ставит завершение в очередь, а WPF проверяет его
+    /// только ДО OnStartup — окно из StartupUri всё равно создавалось и
+    /// показывалось. Его конструктор чистит остатки установки
+    /// (CleanupStaleInstallArtifacts), поэтому второй запуск («уже запущен»)
+    /// разрушал установку, которую в этот момент вёл первый экземпляр; при
+    /// --install-from рядом с рабочим окном появлялось второе, видимое, со своими
+    /// стартовыми проверками, а при откате «Персонализации» окно мелькало.
+    /// </summary>
+    private static void ShowMainWindow() => new MainWindow().Show();
 
     protected override void OnExit(ExitEventArgs e)
     {
@@ -184,7 +198,8 @@ public partial class App : Application
     {
         if (_mutex != null) return;
 
-        var mutex = new Mutex(true, "Ven4Tools.Launcher.SingleInstance", out bool createdNew);
+        var mutex = TryCreateSingleInstanceMutex(out bool createdNew);
+        if (mutex == null) return;
         if (createdNew)
         {
             _mutex = mutex;
@@ -193,6 +208,27 @@ public partial class App : Application
 
         // Мьютекс уже занят другим экземпляром — владения нет, держать нечего.
         mutex.Dispose();
+    }
+
+    /// <summary>
+    /// Мьютекс единственного экземпляра. Если его создал лаунчер, запущенный
+    /// «от имени администратора», обычному процессу того же пользователя он
+    /// недоступен по DACL: конструктор бросает UnauthorizedAccessException, и
+    /// раньше исключение уходило в OnDispatcherException — повторный запуск
+    /// молча завершался с crash-файлом вместо сообщения «уже запущен». Отказ в
+    /// доступе значит ровно то же: мьютекс существует, экземпляр уже работает.
+    /// </summary>
+    private static Mutex? TryCreateSingleInstanceMutex(out bool createdNew)
+    {
+        try
+        {
+            return new Mutex(true, "Ven4Tools.Launcher.SingleInstance", out createdNew);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            createdNew = false;
+            return null;
+        }
     }
 
     private static void OnDomainException(object sender, UnhandledExceptionEventArgs e)

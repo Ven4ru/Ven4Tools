@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using Ven4Tools.Launcher.Helpers;
@@ -34,6 +35,16 @@ namespace Ven4Tools.Launcher
         internal string ClientPathForTrustChecks => _clientPath;
 
         /// <summary>
+        /// Счётчик операций, которые сами убирают или переносят папку клиента
+        /// (удаление, перенос, смена папки установки). Проверка файлов после записи
+        /// сверяет его, чтобы не показывать окно «антивирус?» про файл, который
+        /// пользователь только что удалил или перенёс.
+        /// </summary>
+        private int _clientFolderEpoch;
+
+        private void MarkClientFolderChanged() => Interlocked.Increment(ref _clientFolderEpoch);
+
+        /// <summary>
         /// Крючок после успешной установки/обновления/восстановления клиента: сразу
         /// снимает SHA256 ключевых файлов, затем дважды проверяет, что они на месте.
         /// Исчезли — объясняет (антивирус или нет доступа) с хешем пропавшего файла.
@@ -42,6 +53,7 @@ namespace Ven4Tools.Launcher
         internal async Task WatchClientFilesAfterWriteAsync(string clientPath)
         {
             if (_isUiTestMode || string.IsNullOrEmpty(clientPath)) return;
+            int epoch = Volatile.Read(ref _clientFolderEpoch);
             try
             {
                 var hashes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -67,6 +79,9 @@ namespace Ven4Tools.Launcher
                     {
                         string path = Path.Combine(clientPath, name);
                         if (File.Exists(path) && CanOpenForRead(path)) continue;
+                        // Папку клиента за это время удалили, перенесли или сменили —
+                        // файл пропал по воле пользователя, а не из-за антивируса.
+                        if (Volatile.Read(ref _clientFolderEpoch) != epoch) return;
                         hashes.TryGetValue(name, out var sha);
                         AddLog($"⚠️ Файл клиента {name} пропал или заблокирован вскоре после записи — проверяю, не антивирус ли это");
                         await ShowFileProblemAsync(clientPath, name, sha, "SHA256 файла (снят сразу после установки)",

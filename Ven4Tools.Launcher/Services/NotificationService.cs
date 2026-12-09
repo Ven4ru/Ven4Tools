@@ -66,6 +66,11 @@ namespace Ven4Tools.Launcher.Services
                         Id      = first["id"]?.ToString()      ?? "",
                         Title   = first["title"]?.ToString()   ?? "Ven4Tools",
                         Message = first["message"]?.ToString() ?? "",
+                        // Английский текст для интерфейса на английском — те же имена
+                        // полей с суффиксом En, что в каталоге (descriptionEn, messageEn).
+                        // Раньше не читались, и трей всегда показывал русский текст.
+                        TitleEn   = first["titleEn"]?.ToString()   ?? "",
+                        MessageEn = first["messageEn"]?.ToString() ?? "",
                         Type    = first["type"]?.ToString()    ?? "info"
                     };
                 }

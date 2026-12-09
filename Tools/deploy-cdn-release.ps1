@@ -264,6 +264,20 @@ if ($LauncherSetup) {
 
 Set-Field $manifest 'updated_at' ((Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'))
 
+# --- Публичная проверка -------------------------------------------------------
+# До выкладки манифеста: файлы уже лежат на сервере под финальными именами. Раньше
+# проверка шла после, и при недоступном файле (языковой пакет, путь на зеркале)
+# подписанный манифест уже ссылался на него — прод оставался наполовину обновлённым.
+
+$urls = @()
+if ($ClientZip) { $urls += $manifest.client.zip_url, $manifest.client.zip_mirror_hosting }
+if ($LauncherSetup) { $urls += $manifest.launcher.setup_url, $manifest.launcher.setup_mirror_hosting }
+$urls += $languagePackUrls
+$failed = @($urls | Where-Object { -not (Test-PublicUrl $_) })
+if ($failed.Count -gt 0) {
+    throw "Файлы недоступны публично, манифест НЕ выложен: $($failed -join ', ')"
+}
+
 # --- Запись, подпись и выкладка манифеста -------------------------------------
 
 $json = $manifest | ConvertTo-Json -Depth 10
@@ -273,17 +287,6 @@ Write-Host "Манифест собран: $VersionJsonPath"
 
 & (Join-Path $PSScriptRoot 'deploy-version-manifest.ps1') -VersionJsonPath $VersionJsonPath
 if ($LASTEXITCODE -ne 0) { throw "deploy-version-manifest.ps1 завершился с кодом $LASTEXITCODE." }
-
-# --- Публичная проверка -------------------------------------------------------
-
-$urls = @()
-if ($ClientZip) { $urls += $manifest.client.zip_url, $manifest.client.zip_mirror_hosting }
-if ($LauncherSetup) { $urls += $manifest.launcher.setup_url, $manifest.launcher.setup_mirror_hosting }
-$urls += $languagePackUrls
-$failed = @($urls | Where-Object { -not (Test-PublicUrl $_) })
-if ($failed.Count -gt 0) {
-    throw "Манифест выложен, но файлы недоступны публично: $($failed -join ', ')"
-}
 
 # --- Уборка прежней сборки клиента ---------------------------------------------
 # Только после публичной проверки новой: до неё прежняя сборка — единственная рабочая.

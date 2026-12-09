@@ -29,6 +29,7 @@ namespace Ven4Tools.Launcher
             // диалога — операция, начавшаяся за это время, получила бы ту же проблему.
             using var lease = TryBeginOperation("Смена папки установки", Timeout.InfiniteTimeSpan);
             if (lease == null) return;
+            MarkClientFolderChanged();
 
             SelectInstallFolder();
         }
@@ -437,6 +438,16 @@ namespace Ven4Tools.Launcher
                         $"Клиент {version.Version} успешно установлен в:\n{_clientPath}",
                         "Установка завершена", MessageBoxButton.OK, MessageBoxImage.Information);
             }
+            catch (OperationCanceledException) when (!_operations.CurrentCancelledByUser)
+            {
+                // Токен отменён не кнопкой — истёк общий лимит времени операции.
+                // Раньше это выглядело как «Загрузка отменена», хотя пользователь
+                // ничего не нажимал.
+                txtDownloadStatus.Text = "Прервано";
+                progressDownload.Value = 0;
+                SetOperationStage(0);
+                AddLog("⏱ Загрузка прервана: операция не уложилась в отведённое время. Нажмите «Установить» ещё раз");
+            }
             catch (OperationCanceledException)
             {
                 txtDownloadStatus.Text = "Отменено";
@@ -644,7 +655,12 @@ namespace Ven4Tools.Launcher
                     AddLog($"⚠️ В папке клиента есть посторонние файлы ({string.Join(", ", foreign)}) — " +
                            $"прежнее содержимое папки будет сохранено в: {keepReplacedAs}");
                 }
-                installer.Install(extractPath, _clientPath, token, keepReplacedAs);
+                // Замена папки (удаление прежней версии — сотни файлов под проверкой
+                // антивируса) идёт вне UI-потока: метод продолжается на нём после
+                // await, и окно подвисало на секунды. Дельта-путь уже так делает
+                // (MainWindow.Download.Delta.cs).
+                string clientPath = _clientPath;
+                await Task.Run(() => installer.Install(extractPath, clientPath, token, keepReplacedAs));
                 if (keepReplacedAs != null && Directory.Exists(keepReplacedAs))
                 {
                     AddLog($"📁 Прежнее содержимое папки клиента сохранено: {keepReplacedAs}");
