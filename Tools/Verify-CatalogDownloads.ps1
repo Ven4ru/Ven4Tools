@@ -52,57 +52,79 @@ try {
         }
 
         try {
-            $response = $client.GetAsync(
-                [string]$app.downloadUrl,
-                [System.Net.Http.HttpCompletionOption]::ResponseHeadersRead
-            ).GetAwaiter().GetResult()
-            try {
-                $result.httpStatus = [int]$response.StatusCode
-                $result.finalUrl = [string]$response.RequestMessage.RequestUri
-                $result.contentType = [string]$response.Content.Headers.ContentType
-                $null = $response.EnsureSuccessStatusCode()
-                # Заявленный размер запоминаем до чтения тела: без сверки с ним
-                # оборванная закачка молча хешировалась и попадала в отчёт как
-                # «дрейф sha256». Поймано вживую на microsoft-edge (2026-08-16):
-                # скачалось ровно 28 MiB вместо 194.7 MB, и запись неделю висела
-                # в issue как расхождение, которого на самом деле не было.
-                $expectedBytes = $response.Content.Headers.ContentLength
-
-                $input = $response.Content.ReadAsStreamAsync().GetAwaiter().GetResult()
+            # Разовый обрыв сети не должен попадать в issue как «битая ссылка» на
+            # целую неделю: так 2026-12-06 VK Play попал в отчёт с «Недокачано:
+            # 17301897 из 17431888», хотя повторная закачка отдаёт файл целиком.
+            # Повторяем при обрыве, таймауте и ответах 5xx/429; ответ 4xx —
+            # настоящая проблема ссылки, его не повторяем.
+            $maxAttempts = 3
+            for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
+                $attemptStatus = $null
                 try {
-                    $output = [System.IO.File]::Open(
-                        $target,
-                        [System.IO.FileMode]::Create,
-                        [System.IO.FileAccess]::Write,
-                        [System.IO.FileShare]::None
-                    )
+                    $response = $client.GetAsync(
+                        [string]$app.downloadUrl,
+                        [System.Net.Http.HttpCompletionOption]::ResponseHeadersRead
+                    ).GetAwaiter().GetResult()
                     try {
-                        $input.CopyTo($output)
+                        $attemptStatus = [int]$response.StatusCode
+                        $result.httpStatus = $attemptStatus
+                        $result.finalUrl = [string]$response.RequestMessage.RequestUri
+                        $result.contentType = [string]$response.Content.Headers.ContentType
+                        $null = $response.EnsureSuccessStatusCode()
+                        # Заявленный размер запоминаем до чтения тела: без сверки с ним
+                        # оборванная закачка молча хешировалась и попадала в отчёт как
+                        # «дрейф sha256». Поймано вживую на microsoft-edge (2026-08-16):
+                        # скачалось ровно 28 MiB вместо 194.7 MB, и запись неделю висела
+                        # в issue как расхождение, которого на самом деле не было.
+                        $expectedBytes = $response.Content.Headers.ContentLength
+
+                        $body = $response.Content.ReadAsStreamAsync().GetAwaiter().GetResult()
+                        try {
+                            $output = [System.IO.File]::Open(
+                                $target,
+                                [System.IO.FileMode]::Create,
+                                [System.IO.FileAccess]::Write,
+                                [System.IO.FileShare]::None
+                            )
+                            try {
+                                $body.CopyTo($output)
+                            }
+                            finally {
+                                $output.Dispose()
+                            }
+                        }
+                        finally {
+                            $body.Dispose()
+                        }
                     }
                     finally {
-                        $output.Dispose()
+                        $response.Dispose()
                     }
-                }
-                finally {
-                    $input.Dispose()
-                }
-            }
-            finally {
-                $response.Dispose()
-            }
 
-            $file = Get-Item -LiteralPath $target
-            $result.bytes = $file.Length
-            $result.size = '{0:F1} MB' -f ($file.Length / 1MB)
+                    $file = Get-Item -LiteralPath $target
+                    $result.bytes = $file.Length
+                    $result.size = '{0:F1} MB' -f ($file.Length / 1MB)
 
-            # Недокачанный файл — ошибка загрузки, а не расхождение каталога.
-            # Иначе его хеш уходит в отчёт как «фактический» и провоцирует
-            # правку каталога на мусорное значение.
-            # throw, а не собственный Add+continue: запись кладётся в отчёт единым
-            # способом в конце итерации (ниже по коду), и обход этого места ломал бы
-            # и тип записи, и промежуточное сохранение report.json.
-            if ($null -ne $expectedBytes -and $file.Length -ne [int64]$expectedBytes) {
-                throw "Недокачано: получено $($file.Length) байт из $expectedBytes заявленных (Content-Length)"
+                    # Недокачанный файл — ошибка загрузки, а не расхождение каталога.
+                    # Иначе его хеш уходит в отчёт как «фактический» и провоцирует
+                    # правку каталога на мусорное значение.
+                    # throw, а не собственный Add+continue: запись кладётся в отчёт единым
+                    # способом в конце итерации (ниже по коду), и обход этого места ломал бы
+                    # и тип записи, и промежуточное сохранение report.json.
+                    if ($null -ne $expectedBytes -and $file.Length -ne [int64]$expectedBytes) {
+                        throw "Недокачано: получено $($file.Length) байт из $expectedBytes заявленных (Content-Length)"
+                    }
+                    break
+                }
+                catch {
+                    $permanent = $null -ne $attemptStatus -and
+                        $attemptStatus -ge 400 -and $attemptStatus -lt 500 -and $attemptStatus -ne 429
+                    if ($permanent -or $attempt -ge $maxAttempts) {
+                        throw
+                    }
+                    Write-Host "  попытка $attempt из ${maxAttempts}: $($_.Exception.Message) — повторяю"
+                    Start-Sleep -Seconds (10 * $attempt)
+                }
             }
 
             $result.sha256 = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLowerInvariant()
