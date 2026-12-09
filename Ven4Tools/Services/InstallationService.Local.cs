@@ -136,13 +136,22 @@ namespace Ven4Tools.Services
             string? cachedPath = OfflineService.GetCachedInstallerPath(app.Id);
             if (cachedPath == null) return null;
 
+            // Установщик в кэше есть, но не встал. Онлайн дальше пробуются источники
+            // (null), а офлайн идти некуда: раньше вызывающий код писал «Нет в кэше»,
+            // хотя файл был и запускался, без причины и без записи в журнал неудач.
+            async Task<(bool Success, string Message, AppInstallProgress Progress)?> FailedOrNext(string reason) =>
+                OfflineService.IsOffline
+                    ? await ReportInstallOutcomeAsync(app, appProgress, progress, outcomeCheckId, baseline,
+                        false, false, "cache", token, reason)
+                    : null;
+
             // Fail-closed по аналогии с Direct-веткой: без SHA256 в каталоге
             // кэшированный файл нечем верифицировать — elevated-запуск такого
             // файла небезопасен, даже если он лежит в собственном кэше приложения.
             if (!HashHelper.HasExpectedHash(app.Sha256))
             {
                 Log($"⚠ Нет SHA256 в каталоге для {app.DisplayName} — кэш пропущен, пробую следующий источник");
-                return null;
+                return await FailedOrNext("в каталоге нет контрольной суммы — установщик из кэша не запущен");
             }
             // Файл уже в офлайн-кэше на диске — фазы «Загрузка» нет, сразу Installing.
             // Гранулярного прогресса самого установщика нет — честно IsIndeterminate.
@@ -178,7 +187,7 @@ namespace Ven4Tools.Services
             // правам администратора и подложенную рядом DLL (version.dll и т.п.). Поэтому
             // проверяется и запускается копия в защищённом каталоге — как у прямой ссылки.
             string? runPath = CopyToProtectedTemp(cachedPath, app.DisplayName);
-            if (runPath == null) return null;
+            if (runPath == null) return await FailedOrNext("установщик из кэша не скопирован для запуска");
             try
             {
                 using (var verifiedStream = new FileStream(runPath, FileMode.Open, FileAccess.Read, FileShare.Read))
@@ -208,20 +217,24 @@ namespace Ven4Tools.Services
                 if (OfflineService.IsSessionOffline)
                 {
                     Log($"❌ Контрольная сумма не сошлась в наборе: {app.DisplayName} — установщик не запущен");
-                    return null;
+                    return await FailedOrNext("контрольная сумма установщика не сошлась");
                 }
                 Log($"❌ SHA256 mismatch в кэше: {app.DisplayName}, удаляю");
                 try { File.Delete(cachedPath); } catch { }
-                return null;
+                return await FailedOrNext("контрольная сумма установщика не сошлась");
             }
             if (run is { Ok: true })
                 return await ReportInstallOutcomeAsync(app, appProgress, progress, outcomeCheckId, baseline,
                     true, run.Value.Reboot, "cache", token);
 
-            // Неудача из кэша не терминальна — диспетчер пробует следующую стратегию
+            // Онлайн неудача из кэша не терминальна — диспетчер пробует следующую стратегию
             // (цепочку источников), которая сама сверит результат по факту, если тоже
-            // окажется терминальной неудачей. Проверять здесь нечего.
-            return null;
+            // окажется терминальной неудачей. Офлайн — итог здесь, со сверкой по факту.
+            string runFailure = run is not { } r ? "установщик не запустился"
+                : r.ExitCode == WingetErrorMapper.StalledByClient ? "установщик завис и прерван"
+                : MsiExitCodes.Known.TryGetValue(r.ExitCode, out var known) ? known
+                : $"код выхода {r.ExitCode}";
+            return await FailedOrNext(runFailure);
         }
 
         /// <summary>Копия установщика в защищённом каталоге (см. InstallerTempDirectory); null — не вышло.</summary>
