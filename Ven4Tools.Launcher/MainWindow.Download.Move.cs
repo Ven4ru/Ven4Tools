@@ -374,6 +374,9 @@ namespace Ven4Tools.Launcher
             btnInstallFromFile.IsEnabled = !busy;
             btnInstallMissing.IsEnabled = !busy;
             btnCancelDownload.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+            // Клик «Отмена» гасит кнопку; без возврата она оставалась серой
+            // и в следующей операции, прервать которую было уже нечем.
+            btnCancelDownload.IsEnabled = true;
             if (busy) progressDownload.Value = 0;
         }
 

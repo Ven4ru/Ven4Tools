@@ -148,6 +148,10 @@ namespace Ven4Tools.Launcher
             {
                 btnFindClient.IsEnabled = true;
                 btnCancelDownload.Visibility = Visibility.Collapsed;
+                // Клик «Отмена» гасит кнопку; без возврата она оставалась серой
+                // и в следующей операции (загрузке, установке), прервать которую
+                // было уже нечем.
+                btnCancelDownload.IsEnabled = true;
                 txtDownloadStatus.Text = "Готов";
             }
         }
