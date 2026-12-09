@@ -189,11 +189,18 @@ namespace Ven4Tools.Launcher
                 {
                     // Лаунчер запущен не из папки установки — предлагаем установить.
                     // Если пользователь согласился и установщик запущен — выходим.
+                    // Слот операций держим на всё предложение: после «Да» установщик
+                    // качается до часа, окно при этом доступно, и раньше за это время
+                    // успевали начаться удаление, перенос клиента или автообновление —
+                    // а затем ExitApplication гасил процесс посреди них.
                     var installSvc = new LauncherUpdateService(AddLog, _downloadSource);
-                    if (await installSvc.OfferInstallationAsync())
+                    using (var offerLease = TryBeginOperation("Установка лаунчера", Timeout.InfiniteTimeSpan, silent: true))
                     {
-                        ExitApplication();
-                        return;
+                        if (offerLease != null && await installSvc.OfferInstallationAsync())
+                        {
+                            ExitApplication();
+                            return;
+                        }
                     }
 
                     ReportLauncherUpdateResult();

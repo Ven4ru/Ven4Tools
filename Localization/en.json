@@ -12140,6 +12140,10 @@
     "t": "Installing components from setup"
   },
   {
+    "s": "Установка лаунчера",
+    "t": "Installing the launcher"
+  },
+  {
     "s": "Установка не выполнена",
     "t": "Installation not completed"
   },
