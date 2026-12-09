@@ -162,6 +162,58 @@ public sealed class ReinstallKitTests : IDisposable
         Assert.False(Directory.Exists(Path.Combine(_kit, "Drivers")));
     }
 
+    /// <summary>
+    /// Набор собирают в корень флешки или в «Документы», где уже есть своя папка
+    /// Drivers или WiFi. Раньше она удалялась целиком вместе с чужими файлами.
+    /// </summary>
+    [Fact]
+    public async Task Чужие_папки_Drivers_и_WiFi_не_удаляются()
+    {
+        string foreignDrivers = Path.Combine(_kit, "Drivers", "архив");
+        string foreignWifi = Path.Combine(_kit, "WiFi");
+        Directory.CreateDirectory(foreignDrivers);
+        Directory.CreateDirectory(foreignWifi);
+        File.WriteAllText(Path.Combine(foreignDrivers, "мой драйвер.zip"), "свой файл");
+        File.WriteAllText(Path.Combine(foreignWifi, "пароли.txt"), "свой файл");
+
+        var result = await BuildAsync();
+
+        Assert.True(File.Exists(Path.Combine(foreignDrivers, "мой драйвер.zip")));
+        Assert.True(File.Exists(Path.Combine(foreignWifi, "пароли.txt")));
+        Assert.Equal(0, result.Drivers);
+        Assert.Equal(0, result.WifiProfiles);
+        Assert.DoesNotContain(_runner.Calls, c => c.Args[0] == "/export-driver");
+        Assert.Contains(result.Warnings, w => w.Contains("Drivers"));
+        Assert.Contains(result.Warnings, w => w.Contains("WiFi"));
+    }
+
+    [Fact]
+    public async Task Повторная_сборка_в_ту_же_папку_заменяет_свою_прошлую_выгрузку()
+    {
+        await BuildAsync();
+        _runner.DriverPackages = 1;
+
+        var result = await BuildAsync();
+
+        Assert.Equal(1, result.Drivers);
+        Assert.Empty(result.Warnings);
+        Assert.False(Directory.Exists(Path.Combine(_kit, "Drivers", "oem1.inf_amd64")));
+    }
+
+    [Fact]
+    public async Task Выгрузка_набора_прошлых_версий_без_метки_тоже_считается_своей()
+    {
+        await BuildAsync();
+        File.Delete(Path.Combine(_kit, "Drivers", ReinstallKitBuilder.ExportMarkerFileName));
+        File.Delete(Path.Combine(_kit, "WiFi", ReinstallKitBuilder.ExportMarkerFileName));
+        _runner.DriverPackages = 1;
+
+        var result = await BuildAsync();
+
+        Assert.Equal(1, result.Drivers);
+        Assert.Empty(result.Warnings);
+    }
+
     [Fact]
     public async Task Пустой_выбор_отклоняется()
     {
