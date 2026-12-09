@@ -252,10 +252,15 @@ namespace Ven4Tools.Launcher.Services
         {
             try
             {
-                string json;
+                // Запись — под тем же замком, что и снимок: иначе фоновое
+                // применение флагов CDN и «Сохранить» в окне прокси могли положить
+                // на диск свои снимки в обратном порядке, и ручной прокси пропадал
+                // после перезапуска. Файл крошечный, держать замок на запись дёшево.
                 lock (_lock)
-                    json = JsonSerializer.Serialize(_settings, new JsonSerializerOptions { WriteIndented = true });
-                FileHelper.WriteAllTextAtomic(_path, json);
+                {
+                    string json = JsonSerializer.Serialize(_settings, new JsonSerializerOptions { WriteIndented = true });
+                    FileHelper.WriteAllTextAtomic(_path, json);
+                }
             }
             catch (Exception ex)
             {
