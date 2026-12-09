@@ -157,6 +157,14 @@ public static class SelfUpdate
     // архив — заменой исполняемого файла на месте (работающая копия при этом не ломается).
     public static async Task<bool> ApplyAsync(InstallKind kind, string file, Version version, Action<string> log)
     {
+        // Без pkexec (серверные сборки, минимальные системы) окно пароля не показать —
+        // подсказываем команду, которой пакет ставится вручную
+        if (kind is InstallKind.Deb or InstallKind.Rpm && !Shell.Exists("pkexec"))
+        {
+            log(L.T("Нет pkexec — поставьте скачанный и проверенный пакет командой: ")
+                + (kind == InstallKind.Deb ? "sudo apt install '" : "sudo dnf install '") + file + "'");
+            return false;
+        }
         switch (kind)
         {
             case InstallKind.Deb:

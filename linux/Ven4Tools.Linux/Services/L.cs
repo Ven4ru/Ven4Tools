@@ -210,5 +210,6 @@ public static class L
         ["В архиве выпуска нет файла "] = "The release archive has no file ",
         ["Новая версия записана: "] = "New version written: ",
         ["Не удалось заменить файл программы: "] = "Couldn't replace the app file: ",
+        ["Нет pkexec — поставьте скачанный и проверенный пакет командой: "] = "No pkexec — install the downloaded and verified package with: ",
     };
 }
