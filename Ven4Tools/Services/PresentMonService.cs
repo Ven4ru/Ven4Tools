@@ -36,11 +36,19 @@ namespace Ven4Tools.Services
         // и проверка подписи (с проверкой отзыва по сети) — не для UI-потока раз в секунду.
         private DateTime _lastFailUtc = DateTime.MinValue;
         private static readonly TimeSpan RetryPause = TimeSpan.FromSeconds(60);
+        // Идёт запуск (копия и проверка подписи — без блокировки, см. Start).
+        private bool _starting;
+        private DateTime _startedUtc = DateTime.MinValue;
+        // Растёт при каждой остановке: запуск, начатый до неё, процесс не поднимает.
+        private int _generation;
         private readonly Stopwatch _clock = Stopwatch.StartNew();
 
         private PresentMonService() { }
 
         public bool IsRunning { get { lock (_gate) return _process is { HasExited: false }; } }
+
+        /// <summary>Идёт запуск (проверка подписи): оверлей не пишет «счётчик не запустился».</summary>
+        public bool IsStarting { get { lock (_gate) return _starting; } }
 
         /// <summary>Копия с CDN, если winget не справился: %LOCALAPPDATA%\Ven4Tools\Tools\PresentMon.</summary>
         private static string MirrorPath => Path.Combine(
@@ -84,55 +92,100 @@ namespace Ven4Tools.Services
         }
 
         /// <summary>Запустить сбор кадров; false — PresentMon не установлен или подпись не та.</summary>
+        /// <remarks>
+        /// Копия и проверка подписи (с проверкой отзыва по сети — без связи это секунды)
+        /// идут вне блокировки: раньше всё выполнялось под ней и в потоке окна — нажатие
+        /// Ctrl+Shift+O в игре замораживало и клиент, и оверлей, а таймер оверлея ждал ту же
+        /// блокировку. Оверлей теперь вызывает Start из фона.
+        /// </remarks>
         public bool Start()
         {
+            string? exe;
+            int generation;
             lock (_gate)
             {
                 if (_process is { HasExited: false }) return true;
+                if (_starting) return false;
+                // Сам закрылся почти сразу после запуска — та же пауза, что после неудачи;
+                // иначе копия и проверка подписи повторялись каждую секунду.
+                // Отмечается один раз: иначе каждый тик отодвигал бы паузу дальше.
+                if (_process is { HasExited: true } && DateTime.UtcNow - _startedUtc < RetryPause
+                    && _lastFailUtc < _startedUtc)
+                    _lastFailUtc = DateTime.UtcNow;
                 if (DateTime.UtcNow - _lastFailUtc < RetryPause) return false;
-                string? exe = FindExecutable();
+                exe = FindExecutable();
                 if (exe == null) return false;
                 if (_process != null) { _process.Dispose(); _process = null; DeleteRunCopy(); }
+                _starting = true;
+                generation = _generation;
+            }
+            try { return StartUnlocked(exe, generation); }
+            finally { lock (_gate) _starting = false; }
+        }
 
-                // Установленный exe лежит в папке, куда пишет сам пользователь: проверка подписи
-                // по пути и запуск по тому же пути оставляли окно для подмены, а рядом можно
-                // было подложить DLL — с правами администратора клиента. Поэтому копия
-                // в защищённом каталоге: открыта на чтение без права записи от проверки до запуска.
-                string copy;
-                try
+        private void MarkFailed() { lock (_gate) _lastFailUtc = DateTime.UtcNow; }
+
+        private bool StartUnlocked(string exe, int generation)
+        {
+            // Установленный exe лежит в папке, куда пишет сам пользователь: проверка подписи
+            // по пути и запуск по тому же пути оставляли окно для подмены, а рядом можно
+            // было подложить DLL — с правами администратора клиента. Поэтому копия
+            // в защищённом каталоге: открыта на чтение без права записи от проверки до запуска.
+            string copy;
+            try
+            {
+                copy = Helpers.InstallerTempDirectory.NewFilePath($"PresentMon_{Guid.NewGuid():N}.exe");
+                File.Copy(exe, copy);
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Write($"[PresentMon] не запущен: не удалось подготовить копию — {ex.Message}");
+                MarkFailed();
+                return false;
+            }
+            FileStream hold;
+            try { hold = new FileStream(copy, FileMode.Open, FileAccess.Read, FileShare.Read); }
+            catch (Exception ex)
+            {
+                // Копию держит, например, антивирус. Запуск идёт в фоне, и без этого
+                // исключение пропало бы молча, а запуск повторялся бы каждую секунду.
+                AppLogger.Write($"[PresentMon] не запущен: копия недоступна — {ex.Message}");
+                TryDelete(copy);
+                MarkFailed();
+                return false;
+            }
+            using var holdScope = hold;
+            if (!AuthenticodeVerifier.IsSignedByOrganization(copy, new[] { "Intel Corporation" }, out string error))
+            {
+                AppLogger.Write($"[PresentMon] не запущен: подпись не подтверждена ({error})");
+                hold.Dispose();
+                TryDelete(copy);
+                MarkFailed();
+                return false;
+            }
+
+            var psi = new ProcessStartInfo(copy)
+            {
+                UseShellExecute = false, CreateNoWindow = true,
+                RedirectStandardOutput = true, RedirectStandardError = true
+            };
+            foreach (string arg in new[]
+                     {
+                         "--output_stdout", "--no_console_stats", "--stop_existing_session",
+                         "--session_name", SessionName, "--exclude", "dwm.exe",
+                         "--no_track_input", "--no_track_gpu"
+                     })
+                psi.ArgumentList.Add(arg);
+
+            lock (_gate)
+            {
+                // Оверлей выключили, пока проверялась подпись, — запускать уже незачем.
+                if (generation != _generation)
                 {
-                    copy = Helpers.InstallerTempDirectory.NewFilePath($"PresentMon_{Guid.NewGuid():N}.exe");
-                    File.Copy(exe, copy);
-                }
-                catch (Exception ex)
-                {
-                    AppLogger.Write($"[PresentMon] не запущен: не удалось подготовить копию — {ex.Message}");
-                    _lastFailUtc = DateTime.UtcNow;
-                    return false;
-                }
-                using var hold = new FileStream(copy, FileMode.Open, FileAccess.Read, FileShare.Read);
-                if (!AuthenticodeVerifier.IsSignedByOrganization(copy, new[] { "Intel Corporation" }, out string error))
-                {
-                    AppLogger.Write($"[PresentMon] не запущен: подпись не подтверждена ({error})");
                     hold.Dispose();
                     TryDelete(copy);
-                    _lastFailUtc = DateTime.UtcNow;
                     return false;
                 }
-
-                var psi = new ProcessStartInfo(copy)
-                {
-                    UseShellExecute = false, CreateNoWindow = true,
-                    RedirectStandardOutput = true, RedirectStandardError = true
-                };
-                foreach (string arg in new[]
-                         {
-                             "--output_stdout", "--no_console_stats", "--stop_existing_session",
-                             "--session_name", SessionName, "--exclude", "dwm.exe",
-                             "--no_track_input", "--no_track_gpu"
-                         })
-                    psi.ArgumentList.Add(arg);
-
                 _frames.Clear();
                 _names.Clear();
                 try { _process = Process.Start(psi); }
@@ -149,6 +202,7 @@ namespace Ven4Tools.Services
                 _process.ErrorDataReceived += (_, e) => { };
                 _process.BeginOutputReadLine();
                 _process.BeginErrorReadLine();
+                _startedUtc = DateTime.UtcNow;
                 AppLogger.Write("🎮 Счётчик FPS запущен");
                 return true;
             }
@@ -158,6 +212,7 @@ namespace Ven4Tools.Services
         {
             lock (_gate)
             {
+                _generation++;
                 if (_process == null) return;
                 try { if (!_process.HasExited) _process.Kill(entireProcessTree: true); }
                 catch (Exception ex) { AppLogger.Write(ex, "PresentMonService.Stop"); }

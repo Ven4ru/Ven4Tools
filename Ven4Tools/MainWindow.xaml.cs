@@ -28,6 +28,9 @@ namespace Ven4Tools
         private bool _feedbackShown = false;
         // Закрытие главного окна подтверждено (Closing не отменён) — см. окно отзыва.
         private bool _closeConfirmed;
+        // «Прервать установку?» уже подтверждено: на prerelease после окна отзыва Close()
+        // вызывается повторно, и без флага тот же вопрос всплывал второй раз.
+        private bool _installAbortConfirmed;
         // Выход подтверждён из меню трея (ForceExit) — Closing при Shutdown ничего не спрашивает.
         private bool _exitConfirmed;
 
@@ -221,6 +224,9 @@ namespace Ven4Tools
             UpdateConnectionIndicator();
             _pins.Refresh();
             _globalLog.RefreshThemeBrushes();
+            // Маскот есть только у «веб»-темы, а решается это лишь при переходе между
+            // вкладками — без этого после смены темы он оставался в прежнем состоянии.
+            _mascot.Show(_currentTab);
         });
 
         private void OnConnectivityChanged(bool online) =>
@@ -581,7 +587,7 @@ namespace Ven4Tools
             // патчей Windows Update — закрытие посреди любой из них обрывало установку
             // молча. Пачку каталога проверяем отдельно: она поднимает IsInstalling ещё
             // до захвата семафора (диалог точки восстановления).
-            if (_catalogTab?.IsInstalling == true || InstallationService.IsBusy)
+            if (!_installAbortConfirmed && (_catalogTab?.IsInstalling == true || InstallationService.IsBusy))
             {
                 var res = MessageBox.Show(
                     "Идёт установка приложений.\n\nЗакрыть программу и прервать установку?",
@@ -595,6 +601,7 @@ namespace Ven4Tools
                     e.Cancel = true;
                     return;
                 }
+                _installAbortConfirmed = true;
             }
 
             // На prerelease-канале перед выходом один раз показываем окно отзыва;

@@ -326,7 +326,22 @@ namespace Ven4Tools.Services
             if (proc == null) return null;
             onStarted?.Invoke(proc.Id);
 
-            await WaitForExitRespectingCancellationAsync(proc, token);
+            // Скрытое окно — тихая установка: если установщик не понял ключей и ждёт ответа
+            // в невидимом окне, раньше ожидание было бесконечным, а общая блокировка
+            // установки — занятой навсегда (набор и тихий режим вставали без выхода).
+            // Теперь его ведёт тот же сторож простоя, что winget. Видимый мастер
+            // (без ключей тихой установки) ждёт человека — его не прерываем.
+            if (psi.WindowStyle == ProcessWindowStyle.Hidden)
+            {
+                string? stalled = await WaitForWingetAsync(proc, token);
+                if (stalled != null)
+                {
+                    AppLogger.Write($"⏱️ Установщик {Path.GetFileName(psi.FileName)} прерван: {stalled}");
+                    return (false, false, WingetErrorMapper.StalledByClient);
+                }
+            }
+            else
+                await WaitForExitRespectingCancellationAsync(proc, token);
 
             // 3010 = ERROR_SUCCESS_REBOOT_REQUIRED, 1641 = ERROR_SUCCESS_REBOOT_INITIATED —
             // оба успешные (см. MsiExitCodes). Без 1641 прямая загрузка считала такой

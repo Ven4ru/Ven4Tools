@@ -208,7 +208,7 @@ namespace Ven4Tools.Services
                 {
                     var scope = new ManagementScope(@"root\Microsoft\Windows\Storage");
                     using var searcher = new ManagementObjectSearcher(scope,
-                        new ObjectQuery("SELECT FriendlyName, HealthStatus FROM MSFT_PhysicalDisk"));
+                        new ObjectQuery("SELECT FriendlyName, HealthStatus FROM MSFT_PhysicalDisk")).WithTimeout();
                     foreach (ManagementObject disk in searcher.Get())
                     {
                         using (disk)
@@ -275,6 +275,13 @@ namespace Ven4Tools.Services
         {
             try
             {
+                // Без гибернации «Быстрый запуск» не работает, а DisableFastStartupAsync
+                // выключает именно её (`powercfg /h off`), не трогая HiberbootEnabled. Раньше
+                // смотрели только HiberbootEnabled — он оставался 1, и кнопка «Отключить
+                // быстрый запуск» появлялась снова, пока в журнале были сбои Kernel-Boot 29.
+                using (var power = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Power"))
+                    if (power?.GetValue("HibernateEnabled") is { } hibernate && Convert.ToInt32(hibernate) == 0)
+                        return false;
                 using var key = Registry.LocalMachine.OpenSubKey(
                     @"SYSTEM\CurrentControlSet\Control\Session Manager\Power");
                 var value = key?.GetValue("HiberbootEnabled");

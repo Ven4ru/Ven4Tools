@@ -75,6 +75,8 @@ public sealed class WingetErrorMapperTests
     [InlineData(unchecked((int)0x8A15010D))] // INSTALL_ALREADY_INSTALLED
     [InlineData(unchecked((int)0x8A15010E))] // INSTALL_DOWNGRADE
     [InlineData(unchecked((int)0x8A15004F))] // UPGRADE_VERSION_NOT_NEWER
+    [InlineData(unchecked((int)0x8A15002B))] // UPDATE_NOT_APPLICABLE: install уже стоящей, новее нет
+    [InlineData(unchecked((int)0x8A150061))] // PACKAGE_ALREADY_INSTALLED
     public void ClassifyInstallFailure_УжеУстановлено(int code)
     {
         Assert.Equal(WingetFailureAction.AlreadyInstalled, WingetErrorMapper.ClassifyInstallFailure(code));

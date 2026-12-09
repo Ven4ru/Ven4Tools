@@ -26,7 +26,7 @@ namespace Ven4Tools.Services.DiskBenchmark
             {
                 // Выборка целиком, а не проекцией: связанные объекты берутся через GetRelated,
                 // а тому нужен полный путь исходного объекта.
-                using var searcher = new ManagementObjectSearcher("SELECT * FROM Win32_DiskDrive");
+                using var searcher = new ManagementObjectSearcher("SELECT * FROM Win32_DiskDrive").WithTimeout();
 
                 foreach (ManagementObject drive in searcher.Get())
                 {
@@ -98,7 +98,7 @@ namespace Ven4Tools.Services.DiskBenchmark
             {
                 var scope = new ManagementScope(@"root\Microsoft\Windows\Storage");
                 using var searcher = new ManagementObjectSearcher(scope, new ObjectQuery(
-                    "SELECT DeviceId, FriendlyName, Size, BusType, MediaType, SpindleSpeed FROM MSFT_PhysicalDisk"));
+                    "SELECT DeviceId, FriendlyName, Size, BusType, MediaType, SpindleSpeed FROM MSFT_PhysicalDisk")).WithTimeout();
 
                 foreach (ManagementObject disk in searcher.Get())
                 {

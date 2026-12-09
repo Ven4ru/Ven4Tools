@@ -30,7 +30,7 @@ namespace Ven4Tools.ViewModels
             // Сортировка отображаемого списка
             filtered = SortIndex switch
             {
-                1 => filtered.OrderBy(a => a.Version, StringComparer.OrdinalIgnoreCase),          // по версии
+                1 => filtered.OrderBy(a => a.Version, NaturalVersionComparer.Instance),            // по версии
                 2 => filtered.OrderByDescending(a => a.HasUpdate)                                 // сначала с обновлениями
                              .ThenBy(a => a.Name, StringComparer.OrdinalIgnoreCase),
                 _ => filtered.OrderBy(a => a.Name, StringComparer.OrdinalIgnoreCase)              // по имени
