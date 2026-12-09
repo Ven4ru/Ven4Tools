@@ -162,6 +162,14 @@ namespace Ven4Tools.Services
                     status = "ℹ️ Уже установлено — версия не изменилась";
                     logLine = $"ℹ️ {app.DisplayName} — {sourceLabel}: уже было установлено, версия «{baseline.Version}» не изменилась{detailSuffix}";
                     message = "Уже установлено (версия не изменилась)";
+                    // Установщик вернул ошибку: переустановка или выбранная версия не встала.
+                    // Программа стоит, поэтому это не провал, но причину (например, «закройте
+                    // программу») раньше видел только журнал — в карточке было голое «уже стоит».
+                    if (!exitCodeSuccess && !string.IsNullOrEmpty(logDetail))
+                    {
+                        status += $" ({logDetail})";
+                        message += $": {logDetail}";
+                    }
                     break;
 
                 case InstallOutcome.Unconfirmed:
