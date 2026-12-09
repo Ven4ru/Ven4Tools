@@ -208,7 +208,7 @@ namespace Ven4Tools.Services
                 {
                     var scope = new ManagementScope(@"root\Microsoft\Windows\Storage");
                     using var searcher = new ManagementObjectSearcher(scope,
-                        new ObjectQuery("SELECT FriendlyName, HealthStatus FROM MSFT_PhysicalDisk"));
+                        new ObjectQuery("SELECT FriendlyName, HealthStatus FROM MSFT_PhysicalDisk")).WithTimeout();
                     foreach (ManagementObject disk in searcher.Get())
                     {
                         using (disk)
