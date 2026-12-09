@@ -324,6 +324,9 @@ namespace Ven4Tools.Launcher
         // раз в 3 часа) — без обрезки txtLog рос бы неограниченно на всю сессию.
         private const int MaxLogLines = 1000;
 
+        /// <summary>Сколько строк сейчас в txtLog (меняется только на UI-потоке, в AddLog).</summary>
+        private int _logLineCount;
+
         private void AddLog(string message)
         {
             // В файл пишем ДО Dispatcher.Invoke и вне его: запись на диск на UI-потоке
@@ -336,11 +339,28 @@ namespace Ven4Tools.Launcher
             {
                 // В окно строка идёт уже на языке интерфейса (в файл выше — как есть, по-русски):
                 // так переводится одна новая строка, а не весь накопленный журнал заново.
-                txtLog.AppendText($"[{DateTime.Now:HH:mm:ss}] {Tr(message)}\n");
-                if (txtLog.LineCount > MaxLogLines)
+                string line = $"[{DateTime.Now:HH:mm:ss}] {Tr(message)}\n";
+                txtLog.AppendText(line);
+                // Строки считаем сами: TextBox.LineCount возвращает −1, пока у поля
+                // нет шаблона, а журнал лежит в свёрнутом Expander. Лаунчер, неделями
+                // живущий в трее с ни разу не раскрытым журналом, обрезку не проходил
+                // вовсе — текст рос без предела.
+                foreach (char c in line)
+                    if (c == '\n') _logLineCount++;
+                if (_logLineCount > MaxLogLines)
                 {
-                    int cutIndex = txtLog.GetCharacterIndexFromLineIndex(txtLog.LineCount - MaxLogLines);
-                    txtLog.Text = txtLog.Text.Substring(cutIndex);
+                    string text = txtLog.Text;
+                    int cut = -1;
+                    for (int i = _logLineCount - MaxLogLines; i > 0; i--)
+                    {
+                        cut = text.IndexOf('\n', cut + 1);
+                        if (cut < 0) break;
+                    }
+                    if (cut >= 0)
+                    {
+                        txtLog.Text = text.Substring(cut + 1);
+                        _logLineCount = MaxLogLines;
+                    }
                 }
                 txtLog.ScrollToEnd();
             });
