@@ -40,6 +40,7 @@ namespace Ven4Tools.Launcher
 
             using var lease = TryBeginOperation("Перенос клиента", Timeout.InfiniteTimeSpan);
             if (lease == null) return false;
+            MarkClientFolderChanged();
 
             string oldClientPath = ClientFolderMover.Normalize(_clientPath);
             if (!File.Exists(Path.Combine(oldClientPath, LauncherPaths.ClientExeName)))

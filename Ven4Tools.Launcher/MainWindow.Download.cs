@@ -29,6 +29,7 @@ namespace Ven4Tools.Launcher
             // диалога — операция, начавшаяся за это время, получила бы ту же проблему.
             using var lease = TryBeginOperation("Смена папки установки", Timeout.InfiniteTimeSpan);
             if (lease == null) return;
+            MarkClientFolderChanged();
 
             SelectInstallFolder();
         }

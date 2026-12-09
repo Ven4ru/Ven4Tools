@@ -51,6 +51,7 @@ namespace Ven4Tools.Launcher
             // сносило каталог, в который те как раз переносили файлы.
             using var lease = TryBeginOperation("Удаление клиента", Timeout.InfiniteTimeSpan);
             if (lease == null) return;
+            MarkClientFolderChanged();
 
             // Файлы запущенного клиента залочены: Directory.Delete удалил бы всё
             // незанятое и упал на exe/dll — на диске остался бы полуразобранный клиент.
