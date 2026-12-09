@@ -23,6 +23,17 @@ namespace Ven4Tools.ViewModels
     {
         private static readonly TimeSpan OfficeCheckTimeout = TimeSpan.FromSeconds(30);
 
+        // Предел одного WMI-запроса SoftwareLicensingProduct. Раньше его не было: при
+        // зависшей службе защиты ПО (sppsvc) или повреждённом WMI запрос ждал бесконечно,
+        // вкладка стояла в «Проверка...», а кнопка «Проверить статус» не включалась.
+        internal static readonly TimeSpan LicensingQueryTimeout = TimeSpan.FromSeconds(30);
+
+        // Общий предел проверки Windows — страховка поверх таймаута запроса: даже если WMI
+        // не отпустит поток, кнопка снова включится, а не останется выключенной навсегда.
+        private static readonly TimeSpan WindowsCheckTimeout = TimeSpan.FromSeconds(45);
+
+        private const string CheckNotFinishedText = "⚠️ Проверка не завершилась";
+
         private string _windowsStatusText = "Проверка...";
         public string WindowsStatusText { get => _windowsStatusText; private set => SetField(ref _windowsStatusText, value); }
 
@@ -142,52 +153,19 @@ namespace Ven4Tools.ViewModels
                 if (windows) WindowsStatusText = "Проверка...";
                 if (office) OfficeStatusText = "Проверка...";
 
-                if (windows) await Task.Run(() =>
+                if (windows)
                 {
                     try
                     {
-                        using (var searcher = CreateLicensingSearcher())
-                        using (var results = searcher.Get())
-                        {
-                            foreach (ManagementBaseObject obj in results)
-                            using (obj)
-                            {
-                                int status = Convert.ToInt32(obj["LicenseStatus"]);
-                                string name = obj["Name"]?.ToString() ?? "";
-
-                                if (name.Contains("Windows", StringComparison.OrdinalIgnoreCase))
-                                {
-                                    var (text, activated) = DescribeWindowsLicense(status);
-                                    Application.Current?.Dispatcher.Invoke(() =>
-                                    {
-                                        WindowsStatusText = text;
-                                        switch (activated)
-                                        {
-                                            case true:  SetWindowsStatusBrush("StatusSuccess", Brushes.LightGreen); break;
-                                            case false: SetWindowsStatusBrush("StatusDanger", Brushes.LightCoral); break;
-                                            default:    SetWindowsStatusBrush("StatusWarning", Brushes.Orange); break;
-                                        }
-                                    });
-                                    return;
-                                }
-                            }
-                        }
-                        Application.Current?.Dispatcher.Invoke(() =>
-                        {
-                            WindowsStatusText = "⚠️ Не обнаружена";
-                            SetWindowsStatusBrush("StatusWarning", Brushes.Orange);
-                        });
+                        await Task.Run(CheckWindowsLicense).WaitAsync(WindowsCheckTimeout);
                     }
-                    catch (Exception ex)
+                    catch (TimeoutException)
                     {
-                        Application.Current?.Dispatcher.Invoke(() =>
-                        {
-                            WindowsStatusText = "⚠️ Ошибка";
-                            SetWindowsStatusBrush("StatusWarning", Brushes.Orange);
-                            AppLogger.Write($"❌ Ошибка проверки Windows: {ex.Message}");
-                        });
+                        // Поток WMI так и не вернулся: показываем, что проверка не
+                        // завершилась, и отпускаем кнопку «Проверить статус».
+                        SetWindowsCheckNotFinished();
                     }
-                });
+                }
 
                 // Task.Run обязателен, хотя метод и async: асинхронно в нём только
                 // чтение вывода OSPP.VBS, а запасные пути — WMI-запрос
@@ -201,6 +179,65 @@ namespace Ven4Tools.ViewModels
             catch (Exception ex)
             {
                 AppLogger.Write($"❌ Ошибка проверки статуса: {ex.Message}");
+            }
+        }
+
+        private void SetWindowsCheckNotFinished()
+        {
+            WindowsStatusText = CheckNotFinishedText;
+            SetWindowsStatusBrush("StatusWarning", Brushes.Orange);
+            AppLogger.Write("⚠️ Проверка лицензии Windows не уложилась во время");
+        }
+
+        // Выполняется в пуле потоков; статусы выставляет через Dispatcher.
+        private void CheckWindowsLicense()
+        {
+            try
+            {
+                using (var searcher = CreateLicensingSearcher())
+                using (var results = searcher.Get())
+                {
+                    foreach (ManagementBaseObject obj in results)
+                    using (obj)
+                    {
+                        int status = Convert.ToInt32(obj["LicenseStatus"]);
+                        string name = obj["Name"]?.ToString() ?? "";
+
+                        if (name.Contains("Windows", StringComparison.OrdinalIgnoreCase))
+                        {
+                            var (text, activated) = DescribeWindowsLicense(status);
+                            Application.Current?.Dispatcher.Invoke(() =>
+                            {
+                                WindowsStatusText = text;
+                                switch (activated)
+                                {
+                                    case true:  SetWindowsStatusBrush("StatusSuccess", Brushes.LightGreen); break;
+                                    case false: SetWindowsStatusBrush("StatusDanger", Brushes.LightCoral); break;
+                                    default:    SetWindowsStatusBrush("StatusWarning", Brushes.Orange); break;
+                                }
+                            });
+                            return;
+                        }
+                    }
+                }
+                Application.Current?.Dispatcher.Invoke(() =>
+                {
+                    WindowsStatusText = "⚠️ Не обнаружена";
+                    SetWindowsStatusBrush("StatusWarning", Brushes.Orange);
+                });
+            }
+            catch (ManagementException ex) when (ex.ErrorCode == ManagementStatus.Timedout)
+            {
+                Application.Current?.Dispatcher.Invoke(SetWindowsCheckNotFinished);
+            }
+            catch (Exception ex)
+            {
+                Application.Current?.Dispatcher.Invoke(() =>
+                {
+                    WindowsStatusText = "⚠️ Ошибка";
+                    SetWindowsStatusBrush("StatusWarning", Brushes.Orange);
+                    AppLogger.Write($"❌ Ошибка проверки Windows: {ex.Message}");
+                });
             }
         }
 
@@ -250,7 +287,7 @@ namespace Ven4Tools.ViewModels
                         }
                         catch (OperationCanceledException)
                         {
-                            SetOfficeStatusOnUI("⚠️ Проверка не завершилась", null);
+                            SetOfficeStatusOnUI(CheckNotFinishedText, null);
                             return;
                         }
                     }
@@ -313,6 +350,10 @@ namespace Ven4Tools.ViewModels
 
                 SetOfficeStatusOnUI(installed ? "⚠️ Статус неизвестен" : "❓ Office не обнаружен", null);
             }
+            catch (ManagementException ex) when (ex.ErrorCode == ManagementStatus.Timedout)
+            {
+                SetOfficeStatusOnUI(CheckNotFinishedText, null);
+            }
             catch (Exception ex)
             {
                 Application.Current?.Dispatcher.Invoke(() =>
@@ -359,7 +400,13 @@ namespace Ven4Tools.ViewModels
 
         // Единый WMI-запрос лицензий (Windows и Office) — используется при проверке
         // статуса активации и в запасном варианте для Office.
-        internal static ManagementObjectSearcher CreateLicensingSearcher() =>
-            new("SELECT LicenseStatus, Name FROM SoftwareLicensingProduct WHERE PartialProductKey IS NOT NULL");
+        // С таймаутом: зависший WMI бросает ManagementException(Timedout), а не держит поток.
+        internal static ManagementObjectSearcher CreateLicensingSearcher()
+        {
+            var searcher = new ManagementObjectSearcher(
+                "SELECT LicenseStatus, Name FROM SoftwareLicensingProduct WHERE PartialProductKey IS NOT NULL");
+            searcher.Options.Timeout = LicensingQueryTimeout;
+            return searcher;
+        }
     }
 }

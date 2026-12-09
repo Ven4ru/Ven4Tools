@@ -107,6 +107,19 @@ public class ActivationViewModelTests
     }
 
     /// <summary>
+    /// Без таймаута зависший WMI (служба sppsvc, повреждённый репозиторий) держал
+    /// вкладку «Лицензия» в «Проверка...», а «Проверить статус» — выключенной навсегда.
+    /// </summary>
+    [Fact]
+    public void CreateLicensingSearcher_ЗапросСТаймаутом()
+    {
+        using var searcher = ActivationViewModel.CreateLicensingSearcher();
+
+        Assert.Equal(ActivationViewModel.LicensingQueryTimeout, searcher.Options.Timeout);
+        Assert.True(searcher.Options.Timeout > TimeSpan.Zero && searcher.Options.Timeout <= TimeSpan.FromMinutes(1));
+    }
+
+    /// <summary>
     /// Начальная кисть статусов берётся из темы (ресурс TextPrimary), а когда
     /// WPF-<see cref="System.Windows.Application"/> не поднят — из фолбэка
     /// <see cref="System.Windows.Media.Brushes.White"/>. Юнит-тестовая среда —
