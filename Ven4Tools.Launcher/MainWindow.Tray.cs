@@ -223,7 +223,7 @@ namespace Ven4Tools.Launcher
             // версий и стартом скачивания успевала влезть другая операция. Отказ —
             // не ошибка: попробуем на следующем тике фоновой проверки.
             using var lease = TryBeginOperation(
-                "Автоматическое обновление клиента", TimeSpan.FromMinutes(30), silent: true);
+                "Автоматическое обновление клиента", ClientDownloadTimeout, silent: true);
             if (lease == null) return;
 
             // Тихое автообновление не должно показывать модальные диалоги «ниоткуда»,

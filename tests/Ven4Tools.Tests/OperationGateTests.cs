@@ -144,6 +144,30 @@ public sealed class OperationGateTests
     }
 
     [Fact]
+    public async Task CurrentCancelledByUser_ОтличаетКнопкуОтТаймаута()
+    {
+        var gate = new OperationGate();
+
+        // Истёк общий лимит операции — токен отменён, но пользователь ничего не нажимал:
+        // журнал не должен писать «Загрузка отменена».
+        using (var timed = gate.TryBegin("Загрузка клиента", TimeSpan.FromMilliseconds(50)))
+        {
+            Assert.NotNull(timed);
+            var deadline = DateTime.UtcNow.AddSeconds(5);
+            while (!timed!.Token.IsCancellationRequested && DateTime.UtcNow < deadline)
+                await Task.Delay(10);
+            Assert.True(timed.Token.IsCancellationRequested);
+            Assert.False(gate.CurrentCancelledByUser);
+        }
+
+        using var pressed = gate.TryBegin("Загрузка клиента", Timeout.InfiniteTimeSpan);
+        Assert.NotNull(pressed);
+        Assert.False(gate.CurrentCancelledByUser);
+        Assert.True(gate.CancelCurrent());
+        Assert.True(gate.CurrentCancelledByUser);
+    }
+
+    [Fact]
     public void CreateStep_СвязанСАрендой_ОтменяетсяВместеСНей()
     {
         var gate = new OperationGate();

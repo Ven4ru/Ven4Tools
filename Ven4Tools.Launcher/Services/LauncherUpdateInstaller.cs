@@ -22,6 +22,14 @@ namespace Ven4Tools.Launcher.Services
     /// </summary>
     internal sealed class LauncherUpdateInstaller
     {
+        /// <summary>
+        /// Лимит на всю загрузку установщика (все источники). Зависание ловит детектор
+        /// простоя FallbackDownloader; прежние 10 минут обрывали живую загрузку
+        /// установщика (сейчас ~52 МБ) на канале медленнее ~90 КБ/с. Таймаут самого
+        /// HttpClient ниже при ResponseHeadersRead ограничивает только ожидание ответа.
+        /// </summary>
+        private static readonly TimeSpan SetupDownloadTimeout = TimeSpan.FromMinutes(60);
+
         // Один HttpClient на всё время жизни процесса — стандартная практика.
         // Таймаут 10 минут: установщик лаунчера ~30 МБ, на медленном канале нужен запас.
         private static readonly HttpClient _httpClient = CreateClient();
@@ -146,7 +154,7 @@ namespace Ven4Tools.Launcher.Services
                 // Таймаут на весь цикл скачивания (все источники): без него
                 // зависший поток на ResponseHeadersRead блокирует обновление навсегда.
                 var downloader = new FallbackDownloader();
-                using var downloadCts = new CancellationTokenSource(TimeSpan.FromMinutes(10));
+                using var downloadCts = new CancellationTokenSource(SetupDownloadTimeout);
                 // using держит FileShare.Read-хендл на setupPath открытым до Process.Start
                 // ниже — закрывает окно TOCTOU между проверкой SHA256 и запуском установщика
                 // (уникальная папка защищает от заранее подложенного файла, но не от процесса
@@ -263,7 +271,7 @@ namespace Ven4Tools.Launcher.Services
                 string setupPath = Path.Combine(stagingDir, setupName);
 
                 var downloader = new FallbackDownloader();
-                using var downloadCts = new CancellationTokenSource(TimeSpan.FromMinutes(10));
+                using var downloadCts = new CancellationTokenSource(SetupDownloadTimeout);
                 // using держит FileShare.Read-хендл на setupPath открытым до Process.Start
                 // ниже — закрывает окно TOCTOU между проверкой SHA256 и запуском установщика
                 // (см. аналогичный фикс в DownloadAndRunSetupUpdateAsync выше).

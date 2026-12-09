@@ -437,6 +437,16 @@ namespace Ven4Tools.Launcher
                         $"Клиент {version.Version} успешно установлен в:\n{_clientPath}",
                         "Установка завершена", MessageBoxButton.OK, MessageBoxImage.Information);
             }
+            catch (OperationCanceledException) when (!_operations.CurrentCancelledByUser)
+            {
+                // Токен отменён не кнопкой — истёк общий лимит времени операции.
+                // Раньше это выглядело как «Загрузка отменена», хотя пользователь
+                // ничего не нажимал.
+                txtDownloadStatus.Text = "Прервано";
+                progressDownload.Value = 0;
+                SetOperationStage(0);
+                AddLog("⏱ Загрузка прервана: операция не уложилась в отведённое время. Нажмите «Установить» ещё раз");
+            }
             catch (OperationCanceledException)
             {
                 txtDownloadStatus.Text = "Отменено";

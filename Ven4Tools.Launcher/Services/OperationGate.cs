@@ -45,6 +45,15 @@ namespace Ven4Tools.Launcher.Services
             get { lock (_sync) { return _current != null; } }
         }
 
+        /// <summary>
+        /// Текущую операцию отменил пользователь («Отмена»), а не истёк её общий
+        /// лимит времени. Нужен, чтобы в журнале не выдавать одно за другое.
+        /// </summary>
+        internal bool CurrentCancelledByUser
+        {
+            get { lock (_sync) { return _current?.CancelledByUser == true; } }
+        }
+
         /// <summary>Название выполняющейся операции (для сообщения пользователю)
         /// либо null, если слот свободен.</summary>
         internal string? CurrentOperation
@@ -174,11 +183,17 @@ namespace Ven4Tools.Launcher.Services
             }
         }
 
+        /// <summary>Операцию отменили через <see cref="Cancel"/> (кнопка «Отмена»), а не по таймауту.</summary>
+        internal bool CancelledByUser => _cancelledByUser;
+
+        private volatile bool _cancelledByUser;
+
         /// <summary>Отменить операцию. После завершения аренды — no-op.</summary>
         internal void Cancel()
         {
             if (_finished)
                 return;
+            _cancelledByUser = true;
             try { _cts.Cancel(); }
             catch (ObjectDisposedException)
             {

@@ -9608,6 +9608,10 @@
     "t": "Previous Windows version (Windows.old)"
   },
   {
+    "s": "Прервано",
+    "t": "Aborted"
+  },
+  {
     "s": "Прервать",
     "t": "Abort"
   },
@@ -14230,6 +14234,10 @@
   {
     "s": "⏭ Исключено из автообновления: {0}",
     "t": "⏭ Excluded from auto-update: {0}"
+  },
+  {
+    "s": "⏱ Загрузка прервана: операция не уложилась в отведённое время. Нажмите «Установить» ещё раз",
+    "t": "⏱ Download aborted: the operation timed out. Press “Install” again"
   },
   {
     "s": "⏱️ Choco: установка «{0}» превысила таймаут {1} мин — прервана",
