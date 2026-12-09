@@ -827,6 +827,9 @@ Section "Uninstall"
 
   ; Реестр: автозапуск, запись в «Программы и компоненты», выбор языка
   DeleteRegValue HKCU "${RUN_KEY}" "${RUN_VALUE}"
+  ; Отметку «выключено» из «Автозагрузки» Диспетчера задач установщик сам снимает
+  ; (секция автозапуска), а удаление оставляло её в реестре.
+  DeleteRegValue HKCU "${RUN_APPROVED_KEY}" "${RUN_VALUE}"
   DeleteRegValue HKCU "${RUN_KEY}" "Ven4ToolsEars"
   DeleteRegValue HKCU "${RUN_KEY}" "Ven4ToolsStart"
   ; Продолжение установки после обновления Windows (версия для Windows 10 без обновлений):
