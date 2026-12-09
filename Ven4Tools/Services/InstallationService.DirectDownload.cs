@@ -179,6 +179,7 @@ namespace Ven4Tools.Services
 
                     bool tempIsMsi = tempFile.EndsWith(".msi", StringComparison.OrdinalIgnoreCase);
                     string silentArgs;
+                    bool silent = true;
                     if (tempIsMsi)
                     {
                         // MSI запускаем через msiexec в тихом режиме
@@ -195,6 +196,9 @@ namespace Ven4Tools.Services
                         }
                         if (string.IsNullOrWhiteSpace(silentArgs) && ProfileService.Current.SilentInstall)
                             silentArgs = "/S";
+                        // Ключей тихой установки нет — запускается мастер, его окно должно
+                        // быть видно: скрытый мастер ждал бы ответа, которого никто не даст.
+                        silent = !string.IsNullOrWhiteSpace(silentArgs);
                         // Best-effort путь установки для прямого EXE
                         silentArgs += BuildInstallerLocationArg(false, installDrive, app.DisplayName);
                     }
@@ -230,7 +234,7 @@ namespace Ven4Tools.Services
                                 FileName = tempIsMsi ? TrustedExecutablePaths.MsiExec : tempFile,
                                 Arguments = silentArgs,
                                 UseShellExecute = true, Verb = "runas",
-                                WindowStyle = ProcessWindowStyle.Hidden
+                                WindowStyle = silent ? ProcessWindowStyle.Hidden : ProcessWindowStyle.Normal
                             };
 
                             run = await RunElevatedInstallerAsync(psi, token,
