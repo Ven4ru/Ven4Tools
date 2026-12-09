@@ -272,7 +272,13 @@ namespace Ven4Tools.Launcher
                     string next = sub;
                     try
                     {
-                        if ((File.GetAttributes(sub) & FileAttributes.ReparsePoint) != 0)
+                        // Атрибут ReparsePoint есть и у облачных папок OneDrive, но
+                        // ссылками они не являются (LinkTarget == null) — их обходим
+                        // как обычные. Иначе клиент в «Документах» под OneDrive
+                        // (умолчание 3.6–3.12) не находился. То же правило, что в
+                        // ClientFolderMover.IsLink.
+                        if ((File.GetAttributes(sub) & FileAttributes.ReparsePoint) != 0
+                            && new DirectoryInfo(sub).LinkTarget != null)
                         {
                             var target = Directory.ResolveLinkTarget(sub, returnFinalTarget: true);
                             if (target == null) continue;

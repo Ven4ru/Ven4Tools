@@ -139,7 +139,12 @@ namespace Ven4Tools.Launcher.Services
             {
                 RecurseSubdirectories = recursive,
                 IgnoreInaccessible = true,
-                AttributesToSkip = FileAttributes.ReparsePoint,
+                // ReparsePoint пропускаем только при рекурсивном обходе (меню «Пуск»),
+                // чтобы не уйти по ссылке на папку в цикл. На рабочем столе обход
+                // плоский, а там файлы под OneDrive несут тот же атрибут: с ним ярлык
+                // на рабочем столе в OneDrive не перенаправлялся после переноса
+                // клиента и вёл в удалённую папку.
+                AttributesToSkip = recursive ? FileAttributes.ReparsePoint : 0,
             };
             try
             {
