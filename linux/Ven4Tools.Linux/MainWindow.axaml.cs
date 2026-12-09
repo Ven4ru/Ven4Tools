@@ -57,6 +57,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         ApplyTexts();
         InitToolTabs();
+        InitSelfUpdate();
         BuildNav();
         // Шапка показывает название открытого раздела, как заголовок страницы в клиенте Windows
         Tabs.SelectionChanged += (_, _) =>
@@ -220,6 +221,8 @@ public partial class MainWindow : Window
             BuildItems();
             await RefreshInstalledAsync();
             UpdateStatus();
+            // Новая версия самой программы — в фоне, каталог уже на экране
+            _ = CheckSelfUpdateAsync(manual: false);
         }
         catch (Exception ex)
         {

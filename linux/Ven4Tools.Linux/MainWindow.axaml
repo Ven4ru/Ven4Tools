@@ -184,6 +184,15 @@
           <!-- Справа: Flathub (если не включён), «Ваш набор» и сохранение набора -->
           <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Disabled">
             <StackPanel Spacing="12">
+              <!-- Новая версия Ven4Tools: проверяется при запуске по выпускам GitHub -->
+              <Border x:Name="SelfUpdateCard" Classes="side" IsVisible="False" BorderBrush="{StaticResource AccentColor}">
+                <StackPanel Spacing="8">
+                  <TextBlock x:Name="SelfUpdateTitle" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" />
+                  <TextBlock x:Name="SelfUpdateHint" Classes="hint" />
+                  <Button x:Name="SelfUpdateButton" Classes="accent" Height="34" HorizontalAlignment="Stretch"
+                          HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Click="OnSelfUpdate" />
+                </StackPanel>
+              </Border>
               <Border x:Name="FlathubCard" Classes="side" IsVisible="False" BorderBrush="{StaticResource StatusWarning}">
                 <StackPanel Spacing="8">
                   <TextBlock x:Name="FlathubTitle" FontSize="13" FontWeight="SemiBold" />
@@ -391,6 +400,12 @@
           <StackPanel Orientation="Horizontal" Spacing="8">
             <Button x:Name="ExportButton" Click="OnExportProfile" />
             <Button x:Name="ImportButton" Click="OnImportProfile" />
+          </StackPanel>
+          <TextBlock x:Name="SelfVersionLabel" FontWeight="SemiBold" Margin="0,12,0,0" />
+          <TextBlock x:Name="SelfVersionText" TextWrapping="Wrap" Opacity="0.8" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button x:Name="SelfCheckButton" Click="OnSelfCheck" />
+            <Button x:Name="SelfUpdateSettingsButton" Classes="accent" Click="OnSelfUpdate" IsVisible="False" />
           </StackPanel>
         </StackPanel>
       </TabItem>
