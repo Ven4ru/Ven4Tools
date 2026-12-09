@@ -230,7 +230,10 @@ namespace Ven4Tools.Launcher
 
                     // Модальные отчёты не показываем поверх скрытого окна (автозапуск в
                     // трее) — откладываем до первого показа из трея (см. ShowWindow).
-                    if (startHidden)
+                    // Решаем по видимости окна сейчас, а не при старте: окно могли
+                    // открыть из трея, пока шли проверки выше, — тогда ShowWindow уже
+                    // отработал, и отложенные отчёты ждали бы следующего показа.
+                    if (startHidden && !IsVisible)
                         _pendingStartupReports = true;
                     else
                         ShowStartupReports();
