@@ -644,7 +644,12 @@ namespace Ven4Tools.Launcher
                     AddLog($"⚠️ В папке клиента есть посторонние файлы ({string.Join(", ", foreign)}) — " +
                            $"прежнее содержимое папки будет сохранено в: {keepReplacedAs}");
                 }
-                installer.Install(extractPath, _clientPath, token, keepReplacedAs);
+                // Замена папки (удаление прежней версии — сотни файлов под проверкой
+                // антивируса) идёт вне UI-потока: метод продолжается на нём после
+                // await, и окно подвисало на секунды. Дельта-путь уже так делает
+                // (MainWindow.Download.Delta.cs).
+                string clientPath = _clientPath;
+                await Task.Run(() => installer.Install(extractPath, clientPath, token, keepReplacedAs));
                 if (keepReplacedAs != null && Directory.Exists(keepReplacedAs))
                 {
                     AddLog($"📁 Прежнее содержимое папки клиента сохранено: {keepReplacedAs}");
