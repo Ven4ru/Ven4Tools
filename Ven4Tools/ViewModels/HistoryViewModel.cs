@@ -92,9 +92,33 @@ namespace Ven4Tools.ViewModels
                 _ => !IsReinstalling);
         }
 
+        public sealed record Session(string Id, string Label);
+        public List<Session> Sessions { get; private set; } = new();
+        private string _sessionFilter = "";
+        public string SessionFilter
+        {
+            get => _sessionFilter;
+            set { if (value != null && SetField(ref _sessionFilter, value)) ApplyFilter(); }
+        }
+
+        internal static List<Session> GroupSessions(IEnumerable<HistoryEntry> history)
+        {
+            var sessions = new List<Session> { new("", Tr("Все сеансы")) };
+            foreach (var group in history.Where(x => !string.IsNullOrEmpty(x.SessionId)).GroupBy(x => x.SessionId))
+            {
+                var last = group.Max(x => x.InstalledAt);
+                sessions.Add(new(group.Key!, $"{last:dd.MM.yyyy HH:mm:ss}   ·   ✓ {group.Count(x => x.Success)}   ·   × {group.Count(x => !x.Success)}"));
+            }
+            return sessions;
+        }
+
         public async Task RefreshAsync()
         {
             _allEntries = await InstallHistoryService.Instance.GetHistoryAsync();
+            Sessions = GroupSessions(_allEntries);
+            if (!Sessions.Any(x => x.Id == _sessionFilter)) _sessionFilter = "";
+            OnPropertyChanged(nameof(Sessions));
+            OnPropertyChanged(nameof(SessionFilter));
             ApplyFilter();
         }
 
@@ -127,7 +151,8 @@ namespace Ven4Tools.ViewModels
 
         private void ApplyFilter()
         {
-            FilteredEntries = Filter(_allEntries, SearchText, SuccessOnly, FailOnly);
+            FilteredEntries = Filter(_allEntries.Where(x => SessionFilter == "" || x.SessionId == SessionFilter),
+                SearchText, SuccessOnly, FailOnly);
             OnPropertyChanged(nameof(HistoryCount));
         }
 

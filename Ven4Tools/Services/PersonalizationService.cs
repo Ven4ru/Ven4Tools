@@ -136,9 +136,13 @@ namespace Ven4Tools.Services
             lock (_gate) return Load().ContainsKey(part.ToString());
         }
 
-        public void Apply(PersonalizationPart part)
+        public void Apply(PersonalizationPart part) => ApplyCore(part, null);
+
+        internal void ApplyWallpaper(byte[] jpeg) => ApplyCore(PersonalizationPart.Wallpaper, jpeg);
+
+        private void ApplyCore(PersonalizationPart part, byte[]? jpeg)
         {
-            if (!IsAvailable(part))
+            if (jpeg == null && !IsAvailable(part))
                 throw new FileNotFoundException("Нет файлов оформления: " + string.Join(", ", SourceFiles(part)));
 
             lock (_gate)
@@ -166,7 +170,15 @@ namespace Ven4Tools.Services
                     break;
 
                 case PersonalizationPart.Wallpaper:
-                    var wallpaper = Copy(WallpaperFile, _userDir);
+                    string wallpaper;
+                    if (jpeg == null) wallpaper = Copy(WallpaperFile, _userDir);
+                    else
+                    {
+                        Directory.CreateDirectory(_userDir);
+                        wallpaper = Path.Combine(_userDir, "desktop-preset.jpg");
+                        File.WriteAllBytes(wallpaper + ".tmp", jpeg);
+                        File.Move(wallpaper + ".tmp", wallpaper, true);
+                    }
                     // «Заполнение»: картинка без полос на экране любой пропорции.
                     _system.WriteString(Desktop, "WallpaperStyle", "10");
                     _system.WriteString(Desktop, "TileWallpaper", "0");

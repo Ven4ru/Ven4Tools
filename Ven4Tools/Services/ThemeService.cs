@@ -4,7 +4,11 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 
+#if VEN4_LAUNCHER
+namespace Ven4Tools.Launcher.Services
+#else
 namespace Ven4Tools.Services
+#endif
 {
     /// <summary>
     /// Единственный источник цветов интерфейса клиента.

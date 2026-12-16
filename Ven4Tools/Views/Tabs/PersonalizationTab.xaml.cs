@@ -46,6 +46,81 @@ namespace Ven4Tools.Views.Tabs
             (PersonalizationPart.Screensaver, "Заставка", "Когда компьютер простаивает, по экрану бегает Венчик. Если заставка была выключена, она включится через 10 минут простоя."),
         };
 
+        private string _desktopId = "venchik";
+
+        private void PreviewDesktop(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button { Tag: string id }) _desktopId = id;
+            DesktopView.Theme = TaskbarThemeService.Themes.First(t => t.Id == _desktopId);
+            DesktopResult.Text = "";
+            if (_desktopId == "venchik")
+            {
+                DesktopView.Wallpaper = LoadPreview(_service.PreviewPath(PersonalizationPart.Wallpaper));
+                return;
+            }
+
+            bool north = _desktopId == "sea";
+            var visual = new DrawingVisual();
+            using (var dc = visual.RenderOpen())
+            {
+                var sky = new LinearGradientBrush(north ? Color.FromRgb(9, 33, 72) : Color.FromRgb(35, 21, 83),
+                    north ? Color.FromRgb(83, 218, 204) : Color.FromRgb(247, 155, 154), 76);
+                dc.DrawRectangle(sky, null, new Rect(0, 0, 1920, 1080));
+                dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(190, 255, 246, 221)), null, new Point(1360, 430), 134, 134);
+                for (int i = 0; i < 4; i++)
+                {
+                    var ridge = new StreamGeometry();
+                    using (var path = ridge.Open())
+                    {
+                        path.BeginFigure(new Point(0, 1080), true, true);
+                        for (int x = 0; x <= 1920; x += 4)
+                            path.LineTo(new Point(x, 584 + i * 104 + 86 * Math.Sin(x / 271d + i * 2) + 32 * Math.Sin(x / 119d + i)), false, true);
+                        path.LineTo(new Point(1920, 1080), false, true);
+                    }
+                    dc.DrawGeometry(new SolidColorBrush(north ? Color.FromArgb(112, 6, 40, 74) : Color.FromArgb(112, 44, 21, 84)), null, ridge);
+                }
+            }
+            var image = new RenderTargetBitmap(1920, 1080, 96, 96, PixelFormats.Pbgra32);
+            image.Render(visual);
+            DesktopView.Wallpaper = image;
+        }
+
+        private void ApplyDesktop(object sender, RoutedEventArgs e)
+        {
+            if (UseAccent.IsChecked == true && RefuseIfTaskbarUndoBroken()) return;
+            if (UseAccent.IsChecked != true && UseBackground.IsChecked != true && UseSounds.IsChecked != true && UseCursor.IsChecked != true)
+            {
+                DesktopResult.Text = "Отметьте хотя бы один пункт.";
+                return;
+            }
+            try
+            {
+                if (UseBackground.IsChecked == true)
+                {
+                    if (_desktopId == "venchik") _service.Apply(PersonalizationPart.Wallpaper);
+                    else
+                    {
+                        var encoder = new JpegBitmapEncoder { QualityLevel = 95 };
+                        encoder.Frames.Add(BitmapFrame.Create((BitmapSource)DesktopView.Wallpaper!));
+                        using var stream = new MemoryStream();
+                        encoder.Save(stream);
+                        _service.ApplyWallpaper(stream.ToArray());
+                    }
+                    _wallpaper = null;
+                }
+                if (UseAccent.IsChecked == true)
+                {
+                    _selTheme = TaskbarThemeService.Themes.First(t => t.Id == _desktopId);
+                    _themes.ApplyTheme(_selTheme);
+                }
+                if (UseCursor.IsChecked == true) _service.Apply(PersonalizationPart.Cursors);
+                if (UseSounds.IsChecked == true) _service.Apply(PersonalizationPart.Sounds);
+                DesktopResult.Text = "Готово. Тему панели задач можно вернуть отдельно в разделе ниже.";
+            }
+            catch (Exception ex) { DesktopResult.Text = "Применены не все изменения. " + ex.Message; }
+            finally { Refresh(); RefreshTaskbar(); }
+        }
+
         private readonly PersonalizationService _service = PersonalizationService.Default;
 
         public PersonalizationTab()

@@ -135,7 +135,7 @@ namespace Ven4Tools.Launcher
             {
                 var image = new BitmapImage();
                 image.BeginInit();
-                image.UriSource = new Uri($"pack://application:,,,/Resources/Banner/venchik-{name}.png");
+                image.UriSource = new Uri($"pack://application:,,,/Ven4Tools.Launcher;component/Resources/Banner/venchik-{name}.png");
                 image.CacheOption = BitmapCacheOption.OnLoad;
                 image.EndInit();
                 image.Freeze();

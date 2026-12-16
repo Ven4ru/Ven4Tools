@@ -12,6 +12,9 @@ namespace Ven4Tools.Models
         /// <summary>Начало AppId у программы, которой нет в каталоге: переустановить её отсюда нельзя.</summary>
         public const string WingetOnlyPrefix = "winget:";
 
+        [JsonProperty("sessionId", NullValueHandling = NullValueHandling.Ignore)]
+        public string? SessionId { get; set; }
+
         [JsonProperty("appId")]
         public string AppId { get; set; } = "";
 

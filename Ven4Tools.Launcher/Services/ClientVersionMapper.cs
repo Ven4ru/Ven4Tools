@@ -171,7 +171,8 @@ namespace Ven4Tools.Launcher.Services
 
             // Ссылка на тот же архив в релизе GitHub — крайний резерв в цепочке
             // источников. Недоверенный хост отбрасывается здесь же, без записи.
-            if (DownloadValidator.IsAllowedDownloadHost(client.ZipFallback))
+            // Сборка для Windows 10 без обновлений GitHub не использует вовсе.
+            if (LauncherEdition.UsesGitHubReleases && DownloadValidator.IsAllowedDownloadHost(client.ZipFallback))
                 info.GithubUrl = client.ZipFallback;
 
             return info;

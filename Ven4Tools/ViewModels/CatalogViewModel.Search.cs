@@ -151,7 +151,7 @@ namespace Ven4Tools.ViewModels
             if (!row.MatchesProfile) return false;
             if (ProfileService.Current.HideInstalled && row.IsInstalled) return false;
             if (ShowFavoritesOnly && !row.IsFavorite) return false;
-            if (_categoryFilter != null && row.CategoryString != _categoryFilter) return false;
+            if (!PopularApps.Matches(_categoryFilter, row.CategoryString, row.AppId, row.IsUserAdded)) return false;
             // Совпадение по имени, описанию и идентификаторам winget/Chocolatey —
             // см. AppRowViewModel.MatchesSearch.
             return row.MatchesSearch(SearchText);
@@ -179,15 +179,19 @@ namespace Ven4Tools.ViewModels
             RefreshCategoryChips();
         }
 
-        // Первый SortDescription (CategorySortOrder) не трогаем — порядок категорий
-        // фиксированный всегда. Второй ключ (имя внутри категории) появляется только
-        // для DefaultSort "alpha"/"category" — иначе (см. оригинальный LoadApps())
-        // порядок внутри категории оставался таким же, как в самом каталоге (master.json).
         private void ApplySortOrder()
         {
-            while (AppsView.SortDescriptions.Count > 1)
-                AppsView.SortDescriptions.RemoveAt(1);
-
+            using var defer = AppsView.DeferRefresh();
+            AppsView.SortDescriptions.Clear();
+            if (_categoryFilter == PopularApps.Key)
+            {
+                AppsView.GroupDescriptions.Clear();
+                AppsView.SortDescriptions.Add(new SortDescription(nameof(AppRowViewModel.PopularRank), ListSortDirection.Ascending));
+                return;
+            }
+            if (AppsView.GroupDescriptions.Count == 0)
+                AppsView.GroupDescriptions.Add(new System.Windows.Data.PropertyGroupDescription(nameof(AppRowViewModel.CategoryString)));
+            AppsView.SortDescriptions.Add(new SortDescription(nameof(AppRowViewModel.CategorySortOrder), ListSortDirection.Ascending));
             if (ProfileService.Current.DefaultSort is "alpha" or "category")
                 AppsView.SortDescriptions.Add(new SortDescription(nameof(AppRowViewModel.DisplayName), ListSortDirection.Ascending));
         }

@@ -2,7 +2,7 @@
 %global __strip /bin/true
 
 Name:           ven4tools
-Version:        7.1.0
+Version:        7.3.0
 Release:        1%{?dist}
 Summary:        Program catalog with one-click Flathub installs (beta)
 License:        MIT
@@ -39,5 +39,8 @@ ln -s /opt/ven4tools/ven4tools %{buildroot}%{_bindir}/ven4tools
 %{_datadir}/icons/hicolor/256x256/apps/ven4tools.png
 
 %changelog
+* Wed Dec 09 2026 Ven4Tools <ven4ru@users.noreply.github.com> - 7.3.0-1
+- Автообновление программы по выпускам GitHub с проверкой подписи; номер версии вровень с клиентом Windows
+
 * Fri Nov 06 2026 Ven4Tools <ven4ru@users.noreply.github.com> - 7.1.0-1
 - Отдельный каталог Linux с проверкой установкой, интерфейс как у клиента Windows

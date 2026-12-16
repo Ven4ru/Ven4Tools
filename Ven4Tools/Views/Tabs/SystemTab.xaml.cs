@@ -25,6 +25,33 @@ namespace Ven4Tools.Views.Tabs
         {
             InitializeComponent();
             DataContext = _viewModel;
+            bool english = LocalizationService.Current == "en";
+            StatisticsPreview.Visibility = Visibility.Visible;
+            StatisticsPreview.Header = english ? "Installation statistics" : "Статистика установок";
+            StatisticsNotice.Text = english
+                ? "To improve the catalog and Popular rankings we send the catalog code after a successful install and the consent version. The server sees your IP. No account or device ID. Uncheck anytime to stop sharing. All features remain available."
+                : "Для улучшения каталога и раздела «Популярные» отправляются код программы после успешной установки и версия согласия. Сервер видит IP. Без аккаунта и ID устройства. Для отзыва снимите флажок. Передача прекратится, все функции останутся доступны.";
+            ConsentLinkText.Text = english ? "Read the separate consent" : "Прочитать отдельное согласие";
+            ConsentLink.Click += (_, _) =>
+            {
+                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://ven4tools.ru/install-consent.html") { UseShellExecute = true }); }
+                catch { StatisticsNotice.Text = "https://ven4tools.ru/install-consent.html"; }
+            };
+            StatisticsConsent.Content = english ? "Share installation statistics with ven4tools.ru"
+                : "Согласен передавать статистику установок на ven4tools.ru";
+            StatisticsConsent.IsChecked = InstallStatistics.Enabled;
+            bool restoringChoice = false;
+            StatisticsConsent.Checked += SaveChoice;
+            StatisticsConsent.Unchecked += SaveChoice;
+            void SaveChoice(object sender, RoutedEventArgs args)
+            {
+                if (restoringChoice || InstallStatistics.Set(StatisticsConsent.IsChecked == true)) return;
+                restoringChoice = true;
+                StatisticsConsent.IsChecked = InstallStatistics.Enabled;
+                restoringChoice = false;
+                StatisticsNotice.Text = english ? "Could not save your choice."
+                    : "Не удалось сохранить выбор.";
+            }
 
             _viewModel.OwnerWindowProvider = () => Window.GetWindow(this);
             _viewModel.DebloaterTabProvider = () => Window.GetWindow(this) is MainWindow mw ? mw.EnsureDebloaterTab() : null;

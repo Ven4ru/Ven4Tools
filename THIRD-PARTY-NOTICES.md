@@ -20,8 +20,8 @@ Ven4Tools распространяется в виде самодостаточ�
 | Компонент | Версия | Лицензия |
 |-----------|--------|----------|
 | Newtonsoft.Json | 13.0.4 | MIT |
-| System.Management | 10.0.12 | MIT |
-| System.ServiceProcess.ServiceController | 10.0.12 | MIT |
+| System.Management | 10.0.13 | MIT |
+| System.ServiceProcess.ServiceController | 10.0.14 | MIT |
 | LibreHardwareMonitorLib | 0.9.6 | MPL-2.0 |
 | DiskInfoToolkit | 1.1.2 | MPL-2.0 |
 | RAMSPDToolkit-NDD | 1.4.2 | MPL-2.0 |
@@ -35,6 +35,7 @@ Ven4Tools распространяется в виде самодостаточ�
 | Компонент | Версия | Лицензия |
 |-----------|--------|----------|
 | Newtonsoft.Json | 13.0.4 | MIT |
+| System.Management | 10.0.14 | MIT |
 | Среда выполнения .NET 10 (self-contained) | 10.x | MIT |
 
 ---

@@ -127,8 +127,24 @@ namespace Ven4Tools.ViewModels
             UpdateFreeSpace();
         }
 
+        private long? _freeBytes;
+        public string SpacePreview => IsScanning || IsCleaning ? "" : Estimate(Categories, _freeBytes);
+
+        internal static string Estimate(IEnumerable<CleanupCategoryRow> categories, long? free)
+        {
+            var selected = categories.Where(x => x.IsSelected).ToList();
+            if (selected.Count == 0) return "";
+            if (selected.Any(x => x.Bytes == null)) return Tr("Размер части выбранных файлов неизвестен.");
+            long bytes = selected.Sum(x => x.Bytes ?? 0);
+            string amount = DiskCleanupService.FormatSize(bytes);
+            if (free == null) return string.Format(Tr("Выбрано до {0}."), amount);
+            return string.Format(Tr("Можно освободить до {0}. После очистки будет свободно до {1}."),
+                amount, DiskCleanupService.FormatSize(free.Value + bytes));
+        }
+
         private void RaiseCommands()
         {
+            OnPropertyChanged(nameof(SpacePreview));
             ScanCommand.RaiseCanExecuteChanged();
             CancelScanCommand.RaiseCanExecuteChanged();
             CleanCommand.RaiseCanExecuteChanged();
@@ -137,6 +153,8 @@ namespace Ven4Tools.ViewModels
         private void UpdateFreeSpace()
         {
             long? free = DiskCleanupService.GetSystemDriveFree();
+            _freeBytes = free;
+            OnPropertyChanged(nameof(SpacePreview));
             FreeSpaceText = free is { } f
                 ? string.Format(Tr("Свободно на {0}: {1}"), DiskCleanupService.SystemDriveRoot.TrimEnd('\\'), DiskCleanupService.FormatSize(f))
                 : Tr("Свободное место: нет данных");
@@ -269,6 +287,7 @@ namespace Ven4Tools.ViewModels
             {
                 long? after = DiskCleanupService.GetSystemDriveFree();
                 ResultText = BuildResultText(before, after);
+                NoticeHistory.Default.Add(Tr("Очистка диска · без отмены"), ResultText);
                 AppLogger.Write("[Место на диске] " + ResultText);
                 foreach (CleanupCategoryRow row in selected)
                 {

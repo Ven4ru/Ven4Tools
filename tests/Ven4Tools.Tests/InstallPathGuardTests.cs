@@ -4,6 +4,14 @@ namespace Ven4Tools.Tests;
 
 public sealed class InstallPathGuardTests
 {
+    [Fact]
+    public void StoredLegacyRootNeverOverridesGuardOrCapturesAnotherInstallation()
+    {
+        const string data = @"C:\Users\test\AppData\Local\Ven4Tools";
+        Assert.Equal(LauncherPaths.DefaultInstallRoot, LauncherPaths.SafeInstallRoot(data + @"\Launcher", data));
+        Assert.Equal(@"D:\Portable", LauncherPaths.SafeInstallRoot(@"D:\Portable", data));
+    }
+
     [Theory]
     [InlineData(@"C:\Ven4Tools\Ven4Tools_Client", @"C:\Users\test\AppData\Local\Ven4Tools", true)]
     [InlineData(@"C:\Users\test\AppData\Local\Ven4Tools", @"C:\Users\test\AppData\Local\Ven4Tools", false)]

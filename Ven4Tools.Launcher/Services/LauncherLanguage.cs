@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Net.Http;
 using System.Reflection;
@@ -38,7 +39,26 @@ namespace Ven4Tools.Launcher.Services
 
         private static LanguagePackSource EnglishPack => new(
             LanguagePackInfo.Component, AppLanguage.English, LanguagePackInfo.EnSha256,
-            LanguagePackStore.DefaultUrls(LanguagePackInfo.Component, AppLanguage.English, LauncherVersion));
+            LauncherEdition.IsWin10Legacy
+                ? LegacyEnglishUrls(LauncherVersion)
+                : LanguagePackStore.DefaultUrls(LanguagePackInfo.Component, AppLanguage.English, LauncherVersion));
+
+        /// <summary>
+        /// Пакет версии для Windows 10 без обновлений отличается от обычного (в нём строки окон
+        /// обновления Windows), и его хеш вшит в exe редакции. По обычным адресам лежит пакет
+        /// обычного лаунчера той же версии — он не прошёл бы проверку, и английский не включался
+        /// бы при смене языка. Поэтому у редакции свои адреса (выкладывает Tools/build-win10legacy.ps1);
+        /// GitHub редакция не использует вовсе.
+        /// </summary>
+        internal static IReadOnlyList<string> LegacyEnglishUrls(string version)
+        {
+            string file = $"{LanguagePackInfo.Component}-{version}-{AppLanguage.English}.json";
+            return new[]
+            {
+                $"https://cdn.ven4tools.ru/releases/legacy/lang/{file}",
+                $"https://ven4tools.ru/releases/legacy/lang/{file}",
+            };
+        }
 
         private static Task Save(string path, byte[] bytes)
         {

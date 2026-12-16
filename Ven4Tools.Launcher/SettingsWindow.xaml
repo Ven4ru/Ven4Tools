@@ -10,6 +10,30 @@
          неприкрытый StackPanel просто обрезал бы кнопку «Закрыть». -->
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="20">
+            <Border CornerRadius="12" Background="{DynamicResource CardBackground}" Padding="14" Margin="0,0,0,18" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                <StackPanel>
+                    <TextBlock Text="Готовность к работе" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
+                    <TextBlock x:Name="Readiness" TextWrapping="Wrap" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextSecondary}"/>
+                    <TextBlock Text="Среда .NET входит в поставку. WinGet нужен для управления программами." TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource TextSecondary}"/>
+                    <ComboBox x:Name="Issue" Margin="0,12,0,6" SelectedIndex="0" AutomationProperties.Name="Помощь с запуском">
+                        <ComboBoxItem Content="Клиент не открывается"/>
+                        <ComboBoxItem Content="Обновление не скачивается"/>
+                        <ComboBoxItem Content="Не найден файл программы"/>
+                    </ComboBox>
+                    <Button x:Name="btnTroubleshoot" Content="Перейти к проверке" Height="32" Click="Troubleshoot"
+                        ToolTip="Откроет подходящую проверку или поиск установленного клиента. Исправление файлов требует подтверждения."/>
+                </StackPanel>
+            </Border>
+            <TextBlock Text="ОФОРМЛЕНИЕ" Style="{StaticResource EyebrowStyle}" Margin="0,4,0,8"/>
+            <ComboBox x:Name="ThemeChoice" AutomationProperties.Name="Тема лаунчера" Margin="0,0,0,8">
+                <ComboBoxItem Tag="dark" Content="Тёмная"/>
+                <ComboBoxItem Tag="light" Content="Светлая"/>
+                <ComboBoxItem Tag="teal" Content="Бирюзовая"/>
+                <ComboBoxItem Tag="web" Content="Как на сайте"/>
+            </ComboBox>
+            <CheckBox x:Name="AnimateLauncher" Content="Анимация Венчика и интерфейса" Margin="0,0,0,8"/>
+            <CheckBox x:Name="LinkTheme" Content="Общая тема с клиентом" Margin="0,0,0,16"
+                ToolTip="При переключении между окнами оба приложения используют последнюю выбранную тему."/>
             <TextBlock Text="ПОВЕДЕНИЕ ЛАУНЧЕРА" Style="{StaticResource EyebrowStyle}" Margin="0,0,0,8"/>
             <CheckBox x:Name="chkBackgroundUpdates" Margin="0,4"
                       Checked="ChkBackgroundUpdates_Changed" Unchecked="ChkBackgroundUpdates_Changed">
@@ -69,8 +93,9 @@
                 <ComboBoxItem Content="CDN (домен)"/>
                 <ComboBoxItem Content="CDN (прямой IP)"/>
                 <ComboBoxItem Content="Хостинг (зеркало ven4tools.ru)"/>
+                <ComboBoxItem Content="GitVerse · Ven4ru/Ven4Tools"/>
             </ComboBox>
-            <TextBlock Text="Пробует источники по порядку — CDN, CDN по прямому адресу, зеркало ven4tools.ru, GitHub — и при сбое переходит к следующему."
+            <TextBlock Text="Пробует источники по порядку — CDN, CDN по прямому адресу, зеркало ven4tools.ru, GitHub, GitVerse — и при сбое переходит к следующему."
                        TextWrapping="Wrap" FontSize="11"
                        Foreground="{DynamicResource TextSecondary}" Margin="0,6,0,0"/>
 
@@ -85,6 +110,10 @@
             <TextBlock Text="Рекомендуемое место — %LOCALAPPDATA%\Programs\Ven4Tools: вне OneDrive и вне папок, защищённых Защитником Windows. Перенос копирует клиент, сверяет копию с оригиналом и только после этого удаляет старую папку. Настройки и данные не затрагиваются."
                        TextWrapping="Wrap" FontSize="11"
                        Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,8"/>
+            <Button x:Name="InstallParts" Content="{Binding Content}" Visibility="{Binding Visibility}" IsEnabled="{Binding IsEnabled}" Click="Manage" Height="34" Margin="0,4" ToolTip="Установить недостающие компоненты через лаунчер."/>
+            <Button x:Name="LocateClient" Content="Найти клиент на диске" IsEnabled="{Binding IsEnabled}" Click="Manage" Height="34" Margin="0,4" ToolTip="Указать папку с установленным клиентом."/>
+            <Button x:Name="TestClient" Content="Проверочный запуск" IsEnabled="{Binding IsEnabled}" Click="Manage" Height="34" Margin="0,4" ToolTip="Закрыть настройки и проверить запуск клиента после ремонта."/>
+            <Button x:Name="RemoveClient" Content="Удалить клиент…" IsEnabled="{Binding IsEnabled}" Visibility="{Binding Visibility}" Click="Manage" Height="34" Margin="0,4" ToolTip="Просмотреть условия удаления клиента и подтвердить действие."/>
             <Button x:Name="btnMoveClient" Content="Перенести клиент…" Height="34" Margin="0,4"
                     Click="BtnMoveClient_Click"
                     ToolTip="Перенесёт установленный клиент в другую папку и обновит его ярлыки. При сбое клиент остаётся в прежней папке."/>

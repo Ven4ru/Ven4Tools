@@ -143,9 +143,9 @@
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <Border Grid.Row="0" Background="{StaticResource SurfaceCard}"
-                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
-                        CornerRadius="8" Padding="18" Effect="{StaticResource PanelShadowEffect}">
+                <Border Grid.Row="0" Background="{DynamicResource AccentSoftBackground}"
+                        BorderBrush="{DynamicResource AccentSoftBorder}" BorderThickness="1"
+                        CornerRadius="16" Padding="18" Effect="{StaticResource PanelShadowEffect}">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
@@ -171,6 +171,8 @@
                                         ContentTemplate="{StaticResource PaddedButtonText}"
                                         ToolTip="Запустит установленный клиент. Если его нет, скачает, проверит и установит выбранную версию."
                                         Click="BtnLaunchApp_Click"/>
+                                <Button x:Name="btnRunCurrent" Content="Запустить без обновления" Tag="start" ToolTip="Открыть текущую версию клиента." ContentTemplate="{StaticResource PaddedButtonText}" Click="QuickPage_Click"
+                                        Visibility="Collapsed" Height="44" Margin="0,0,8,0" IsEnabled="{Binding IsEnabled, ElementName=btnLaunchApp}"/>
                                 <Button x:Name="btnChangelog" Content="Что нового"
                                         ToolTip="Покажет или скроет описание изменений выбранной версии клиента."
                                         Style="{StaticResource SideCommand}" Margin="0,0,8,0" Height="44"
@@ -180,12 +182,18 @@
                                         ToolTip="Установить клиента из уже скачанного вами архива (.zip) — на случай, если обычная загрузка недоступна лаунчеру, но архив у вас уже есть другим путём."
                                         Click="BtnInstallFromFile_Click"/>
                             </WrapPanel>
+                            <WrapPanel x:Name="quickPages" Visibility="Collapsed" Margin="0,8,0,0" IsEnabled="{Binding IsEnabled, ElementName=btnLaunchApp}">
+                                <Button Tag="catalog" ToolTip="Открыть раздел клиента: каталог." ContentTemplate="{StaticResource PaddedButtonText}" Content="Каталог" Click="QuickPage_Click" Height="32" Padding="10,0" Margin="0,2,6,0"/>
+                                <Button Tag="diagnostics" ToolTip="Открыть раздел клиента: диагностика." ContentTemplate="{StaticResource PaddedButtonText}" Content="Диагностика" Click="QuickPage_Click" Height="32" Padding="10,0" Margin="0,2,6,0"/>
+                                <Button Tag="disk" ToolTip="Открыть раздел клиента: очистка диска." ContentTemplate="{StaticResource PaddedButtonText}" Content="Очистка диска" Click="QuickPage_Click" Height="32" Padding="10,0" Margin="0,2,6,0"/>
+                                <Button Tag="updates" ToolTip="Открыть раздел клиента: обновления программ." ContentTemplate="{StaticResource PaddedButtonText}" Content="Обновления программ" Click="QuickPage_Click" Height="32" Padding="10,0" Margin="0,2,6,0"/>
+                            </WrapPanel>
                             <!-- Папка установки: не просто подпись, а точка входа в её выбор.
                                  Кликабельна вся карточка, плюс явная кнопка-подсказка справа —
                                  путь и способ его изменить теперь в одном месте. По левому краю:
                                  растянутая на всю ширину карточки панель с MaxWidth встала бы по центру. -->
                             <Button x:Name="btnSelectFolder" Style="{StaticResource InstallPathCard}"
-                                    Margin="0,14,0,0" HorizontalAlignment="Left" MinWidth="520" MaxWidth="520"
+                                    Margin="0,14,0,0" HorizontalAlignment="Left" MinWidth="350" MaxWidth="520"
                                     AutomationProperties.Name="Изменить папку установки"
                                     ToolTip="Откроет выбор папки, куда лаунчер установит и будет обновлять клиент. Текущая папка показана здесь же."
                                     Click="BtnSelectFolder_Click">
@@ -209,7 +217,7 @@
                                 </Grid>
                             </Button>
                         </StackPanel>
-                        <Border Grid.Column="1" Height="130" Margin="18,0,0,0" CornerRadius="6"
+                        <Border Grid.Column="1" Height="150" Margin="12,0,0,0" CornerRadius="14"
                                 Background="#880A0A14" BorderBrush="#334ADE80" BorderThickness="1">
                             <!-- Баннер: живой Венчик и полоса хода операции (MainWindow.Banner.cs).
                                  Сетка 1408×768, Viewbox сохраняет её пропорции при любом размере. -->
@@ -276,6 +284,9 @@
 
                 <!-- Сюда встают «Обновить лаунчер» и «Установить компоненты», когда они нужны. -->
                 <WrapPanel Grid.Row="1" Margin="0,12,0,0">
+                    <Button x:Name="btnUpdateAll" Content="Обновить всё" Height="38" Margin="0,0,8,0" Visibility="Collapsed"
+                            ToolTip="Сначала обновит лаунчер, затем после перезапуска обновит установленный клиент." Click="UpdateAll_Click"
+                            ContentTemplate="{StaticResource PaddedButtonText}"/>
                     <Button x:Name="btnInstallUpdate" Content="Обновить лаунчер" Height="38" Margin="0,0,8,0"
                             Visibility="Collapsed" Background="#243FBA65" Foreground="{StaticResource StatusSuccess}"
                             ContentTemplate="{StaticResource PaddedButtonText}"
@@ -313,10 +324,14 @@
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <ProgressBar x:Name="progressDownload" Grid.Column="0" Height="7" VerticalAlignment="Center"
                                          Minimum="0" Maximum="100" Value="0"/>
-                            <Button x:Name="btnCancelDownload" Grid.Column="1" Content="Отмена"
+                            <Button x:Name="btnPauseDownload" Grid.Column="1" Content="Пауза"
+                                    Height="28" Padding="10,0" Margin="12,0,0,0" Visibility="Collapsed"
+                                    ToolTip="Приостановит или продолжит загрузку архива клиента." Click="PauseDownload"/>
+                            <Button x:Name="btnCancelDownload" Grid.Column="2" Content="Отмена"
                                     Height="28" Padding="10,0" Margin="12,0,0,0" Visibility="Collapsed"
                                     ToolTip="Остановит текущую загрузку клиента. Установка не будет продолжена."
                                     Foreground="{StaticResource StatusDanger}" Click="BtnCancelDownload_Click"/>
@@ -348,9 +363,17 @@
                                 ToolTip="Скроет панель с описанием изменений выбранной версии клиента."
                                 Click="BtnCloseDetails_Click"/>
                     </Grid>
-                    <FlowDocumentScrollViewer x:Name="fdvReleaseNotes" Grid.Row="1"
+                    <DockPanel Grid.Row="1">
+                     <StackPanel DockPanel.Dock="Top" Margin="14,0,14,4" Visibility="{Binding Visibility, ElementName=quickPages}">
+                        <TextBlock Text="Попробуйте в Ven4Tools 8" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                        <Button Content="Обзор компьютера" Tag="overview" Click="QuickPage_Click" Height="32" Margin="0,2" ToolTip="Откроет обзор компьютера в клиенте."/>
+                        <Button Content="Поиск задач · Ctrl+K" Tag="search" Click="QuickPage_Click" Height="32" Margin="0,2" ToolTip="Откроет поиск задач и наборов программ."/>
+                        <Button Content="Проверка компьютера" Tag="review" Click="QuickPage_Click" Height="32" Margin="0,2" ToolTip="Откроет отчёт, уведомления и восстановление."/>
+                     </StackPanel>
+                    <FlowDocumentScrollViewer x:Name="fdvReleaseNotes"
                                               VerticalScrollBarVisibility="Auto" Margin="14"
                                               Background="Transparent" IsToolBarVisible="False"/>
+                    </DockPanel>
                 </Grid>
             </Border>
         </Grid>

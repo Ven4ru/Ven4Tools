@@ -43,6 +43,19 @@ internal sealed class DownloadResult : IDisposable
 
 internal sealed class FallbackDownloader
 {
+    // Пользовательская пауза действует только на этот экземпляр загрузчика.
+    private TaskCompletionSource? _pause;
+    internal bool IsPaused => Volatile.Read(ref _pause) != null;
+    internal void Pause() => Interlocked.CompareExchange(ref _pause,
+        new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously), null);
+    internal void Resume() => Interlocked.Exchange(ref _pause, null)?.TrySetResult();
+
+    private async Task WaitIfPausedAsync(CancellationToken cancellationToken)
+    {
+        while (Volatile.Read(ref _pause) is { } paused)
+            await paused.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>
     /// Порог детектора зависания: столько времени без единого байта тела ответа —
     /// и источник считается зависшим. Порог именно по ОТСУТСТВИЮ данных, а не по
@@ -143,7 +156,9 @@ internal sealed class FallbackDownloader
                     DownloadCandidate candidate = candidates[i];
                     bool isFirst = pass == 0 && i == 0;
 
-                    if (!DownloadValidator.IsAllowedDownloadHost(candidate.Url))
+                    bool signedMirror = GitVerseMirror.IsArtifact(candidate.Url)
+                        && DownloadValidator.IsValidSha256(expectedSha256);
+                    if (!signedMirror && !DownloadValidator.IsAllowedDownloadHost(candidate.Url))
                     {
                         // Первый (основной) источник с недоверенным хостом — жёсткая ошибка,
                         // как в прежней двухисточниковой версии. Недоверенный резерв — пропуск.
@@ -235,7 +250,7 @@ internal sealed class FallbackDownloader
     /// <summary>
     /// Строит упорядоченный список кандидатов на загрузку из доступных ссылок.
     /// Порядок по умолчанию (Auto): CDN(домен) → CDN(прямой IP) → Хостинг(зеркало) →
-    /// GitHub. Явный выбор источника переставляет его в начало — остальные остаются
+    /// GitHub → GitVerse. Явный выбор источника переставляет его в начало — остальные остаются
     /// резервом позади в том же относительном порядке (фоллбэк не отключается).
     /// Кандидаты с пустым/null URL пропускаются; одинаковые пары (Url, Client) не
     /// дублируются. Чистая функция без сети — покрыта unit-тестами.
@@ -246,7 +261,8 @@ internal sealed class FallbackDownloader
         string? cdnMirrorHostingUrl,
         string? githubUrl,
         HttpClient normalClient,
-        HttpClient ipPinnedClient)
+        HttpClient ipPinnedClient,
+        string? gitVerseUrl = null)
     {
         // Базовый порядок Auto. «CDN (прямой IP)» — та же ссылка cdnUrl, но другой
         // транспорт (ipPinnedClient): это не отдельный URL, а отдельная точка TCP-
@@ -257,6 +273,7 @@ internal sealed class FallbackDownloader
             (DownloadSource.CdnDirectIp,   cdnUrl,              ipPinnedClient, "CDN (прямой IP)"),
             (DownloadSource.HostingMirror, cdnMirrorHostingUrl, normalClient,   "Хостинг"),
             (DownloadSource.Github,        githubUrl,           normalClient,   "GitHub"),
+            (DownloadSource.GitVerse,      gitVerseUrl,         normalClient,   "GitVerse"),
         };
 
         if (preference != DownloadSource.Auto)
@@ -342,7 +359,11 @@ internal sealed class FallbackDownloader
             using (response)
             {
                 response.EnsureSuccessStatusCode();
-                if (!DownloadValidator.IsAllowedDownloadHostAfterRedirect(response))
+                // Ветка GitVerse отдаёт файлы напрямую. Не расширяем список доверенных доменов
+                // для прочих загрузок и не переходим на другой путь зеркала.
+                if (GitVerseMirror.IsArtifact(url)
+                    ? response.RequestMessage?.RequestUri?.AbsoluteUri != url
+                    : !DownloadValidator.IsAllowedDownloadHostAfterRedirect(response))
                 {
                     throw new InvalidOperationException("Редирект загрузки ведёт на недоверенный домен.");
                 }
@@ -360,7 +381,6 @@ internal sealed class FallbackDownloader
                 // вызывающего кода. Перезаводится после КАЖДОГО прочитанного блока, то есть
                 // срабатывает только тогда, когда данных нет совсем (детектор зависания).
                 using var idleCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                idleCts.CancelAfter(_idleTimeout);
 
                 // ConfigureAwait(false) на весь горячий цикл: на архиве в сотни МБ это
                 // тысячи итераций по 80 КБ, каждая с двумя await — без этого каждая из них
@@ -386,10 +406,15 @@ internal sealed class FallbackDownloader
                         throw new IntegrityCheckFailedException("Файл частичной загрузки изменился — докачка невозможна.");
                     }
 
-                    int count;
-                    while ((count = await source.ReadAsync(buffer.AsMemory(), idleCts.Token).ConfigureAwait(false)) > 0)
+                    while (true)
                     {
+                        // Таймаут учитывает только ожидание сети. Отмена действует и на паузе.
+                        await WaitIfPausedAsync(cancellationToken).ConfigureAwait(false);
                         idleCts.CancelAfter(_idleTimeout);
+                        int count = await source.ReadAsync(buffer.AsMemory(), idleCts.Token).ConfigureAwait(false);
+                        idleCts.CancelAfter(Timeout.InfiniteTimeSpan);
+                        if (count == 0) break;
+                        await WaitIfPausedAsync(cancellationToken).ConfigureAwait(false);
                         await destination.WriteAsync(buffer.AsMemory(0, count), cancellationToken).ConfigureAwait(false);
                         bytesRead += count;
 

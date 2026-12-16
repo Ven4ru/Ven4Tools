@@ -125,6 +125,10 @@ VIAddVersionKey /LANG=1033 "LegalCopyright"  "© ${PUBLISHER}"
 ; компонентов обрезались на обоих языках.
 !define MUI_COMPONENTSPAGE_SMALLDESC
 !insertmacro MUI_PAGE_COMPONENTS
+!include nsDialogs.nsh
+Var ConsentBox
+Var ConsentChoice
+Page custom ShowAnalytics LeaveAnalytics
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${EXE_NAME}"
 !define MUI_FINISHPAGE_RUN_TEXT "$(TEXT_FinishRun)"
@@ -149,8 +153,13 @@ VIAddVersionKey /LANG=1033 "LegalCopyright"  "© ${PUBLISHER}"
 ; ============================================================================
 LangString TEXT_WelcomeTitle ${LANG_RUSSIAN} "Установка ${APP_NAME} ${VERSION}"
 LangString TEXT_WelcomeTitle ${LANG_ENGLISH} "${APP_NAME} ${VERSION} Setup"
+!ifdef WIN10_LEGACY
+LangString TEXT_WelcomeText  ${LANG_RUSSIAN} "Мастер установит ${APP_NAME} — бесплатный установщик программ для Windows.$\r$\n$\r$\nЭто версия для Windows 10 без обновлений: она запускается и на старых сборках Windows 10, где обычная версия падает. На такой Windows лаунчер предложит её обновить, а если не обновлять — поставит Ven4Tools, который работает и так.$\r$\n$\r$\nЛаунчер будет установлен в профиль пользователя и не требует прав администратора.$\r$\n$\r$\nНажмите «Далее» для продолжения."
+LangString TEXT_WelcomeText  ${LANG_ENGLISH} "This wizard will install ${APP_NAME}, a free app installer for Windows.$\r$\n$\r$\nThis is the edition for Windows 10 without updates: it also runs on old Windows 10 builds where the regular edition crashes. On such Windows the launcher offers to update it, and if you skip the update, it installs a Ven4Tools that works anyway.$\r$\n$\r$\nThe launcher is installed into your user profile and does not need administrator rights.$\r$\n$\r$\nClick Next to continue."
+!else
 LangString TEXT_WelcomeText  ${LANG_RUSSIAN} "Мастер установит ${APP_NAME} — бесплатный установщик программ для Windows.$\r$\n$\r$\nЛаунчер будет установлен в профиль пользователя и не требует прав администратора.$\r$\n$\r$\nНажмите «Далее» для продолжения."
 LangString TEXT_WelcomeText  ${LANG_ENGLISH} "This wizard will install ${APP_NAME}, a free app installer for Windows.$\r$\n$\r$\nThe launcher is installed into your user profile and does not need administrator rights.$\r$\n$\r$\nClick Next to continue."
+!endif
 LangString TEXT_FinishRun    ${LANG_RUSSIAN} "Запустить ${APP_NAME}"
 LangString TEXT_FinishRun    ${LANG_ENGLISH} "Launch ${APP_NAME}"
 
@@ -192,6 +201,45 @@ Var UpdateMode   ; "1" — тихое самообновление (/UPDATE)
 Var WaitPid      ; PID процесса лаунчера, завершения которого ждём (/WAITPID=)
 Var Relaunch     ; "1" — перезапустить лаунчер после установки (/RELAUNCH)
 Var RemoveData   ; "1" — при удалении стереть пользовательские данные (перед этим — откат «Персонализации»)
+
+Function OpenInstallConsent
+  Pop $0
+  ExecShell "open" "https://ven4tools.ru/install-consent.html"
+FunctionEnd
+Function ShowAnalytics
+  IfSilent skipAnalytics
+  StrCmp $UpdateMode "1" skipAnalytics
+  nsDialogs::Create 1018
+  Pop $0
+  StrCmp $0 error skipAnalytics
+  ${If} $LANGUAGE == ${LANG_ENGLISH}
+    !insertmacro MUI_HEADER_TEXT "Installation statistics" "Optional. All features are available without sharing."
+    ${NSD_CreateLabel} 0 0 100% 78u "To improve the catalog and Popular rankings, ven4tools.ru receives the catalog code after a successful installation and the consent version. No account or device ID. Your IP is visible during delivery. Leave unchecked to decline. Uncheck anytime in Settings > Offline and privacy to stop sharing."
+    Pop $0
+    ${NSD_CreateLink} 0 79u 100% 15u "Read the separate consent"
+    Pop $0
+    ${NSD_OnClick} $0 OpenInstallConsent
+    ${NSD_CreateCheckbox} 0 96u 100% 25u "I consent to sharing installation statistics with ven4tools.ru"
+  ${Else}
+    !insertmacro MUI_HEADER_TEXT "Статистика установок" "Участие добровольное. Отказ не ограничивает возможности."
+    ${NSD_CreateLabel} 0 0 100% 78u "Для улучшения каталога и раздела «Популярные» ven4tools.ru получит код программы после успешной установки и версию согласия. Без аккаунта и ID устройства. При соединении виден IP. Для отказа оставьте поле пустым. Для отзыва снимите флажок в настройках «Офлайн и приватность». Отправка прекратится."
+    Pop $0
+    ${NSD_CreateLink} 0 79u 100% 15u "Прочитать отдельное согласие"
+    Pop $0
+    ${NSD_OnClick} $0 OpenInstallConsent
+    ${NSD_CreateCheckbox} 0 96u 100% 25u "Согласен передавать статистику установок на ven4tools.ru"
+  ${EndIf}
+  Pop $ConsentBox
+  StrCmp $ConsentChoice "1" 0 +2
+    SendMessage $ConsentBox ${BM_SETCHECK} 1 0
+  nsDialogs::Show
+  Return
+  skipAnalytics:
+    Abort
+FunctionEnd
+Function LeaveAnalytics
+  ${NSD_GetState} $ConsentBox $ConsentChoice
+FunctionEnd
 
 Function .onInit
   StrCpy $UpdateMode "0"
@@ -246,6 +294,7 @@ FunctionEnd
 ; не проверяется: лаунчер обновляется установщиком своей же редакции. Тихая установка
 ; (/S — winget, install.ps1) завершается кодом 6 — спросить некого, а «успех» был бы ложным.
 !define CET_OK_UBR 6456
+!ifndef WIN10_LEGACY
 Function CheckOldWindows10
   ; Самообновление (/UPDATE) не проверяем: лаунчер обновляется установщиком своей же редакции.
   StrCmp $UpdateMode "1" cet_done
@@ -270,6 +319,12 @@ Function CheckOldWindows10
     Quit
   cet_done:
 FunctionEnd
+!else
+; Лаунчер этой версии сам проверяет сборку Windows и первым экраном предлагает обновить
+; её (Services/WindowsCetUpdate.cs) — установщику предупреждать не о чем.
+Function CheckOldWindows10
+FunctionEnd
+!endif
 
 Function ResolveLanguage
   ReadRegStr $R1 HKCU "${LANG_KEY}" "${LANG_VALUE}"
@@ -621,6 +676,15 @@ Section "$(NAME_SecMain)" SEC_MAIN
     Goto language_choice_done
   WriteRegStr HKCU "${LANG_KEY}" "${LANG_VALUE}" "ru"
   language_choice_done:
+  IfSilent analytics_done
+  StrCmp $UpdateMode "1" analytics_done
+  StrCmp $ConsentChoice "" analytics_done
+  StrCmp $ConsentChoice "1" 0 analytics_declined
+  WriteRegDWORD HKCU "${LANG_KEY}" "InstallStatsConsent_20261216_1" 1
+  Goto analytics_done
+  analytics_declined:
+  DeleteRegValue HKCU "${LANG_KEY}" "InstallStatsConsent_20261216_1"
+  analytics_done:
 
   ; Удаляем задания от предыдущей незавершённой установки. Выбранные ниже
   ; опциональные секции создадут актуальные одноразовые маркеры заново.
@@ -815,6 +879,7 @@ Section "Uninstall"
   DeleteRegKey   HKCU "${UNINST_KEY}"
   DeleteRegValue HKCU "${LANG_KEY}" "${LANG_VALUE}"
   DeleteRegValue HKCU "${LANG_KEY}" "${UPDATE_RESULT_VALUE}"
+  DeleteRegValue HKCU "${LANG_KEY}" "InstallStatsConsent_20261216_1"
   DeleteRegKey /ifempty HKCU "${LANG_KEY}"
 
   ; Папка установки (удалится, только если пуста — лишнего не трогаем)

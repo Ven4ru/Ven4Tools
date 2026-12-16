@@ -1,0 +1,24 @@
+<Window x:Class="Ven4Tools.Views.TaskSearchWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Найти действие" Width="620" Height="520" MinWidth="460" MinHeight="360"
+    Background="{DynamicResource ContentBackground}" WindowStartupLocation="CenterOwner" ShowInTaskbar="False" PreviewKeyDown="KeyPressed">
+    <Grid Margin="24">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <TextBlock Text="Что хотите сделать?" FontSize="23" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
+        <TextBox x:Name="Query" Grid.Row="1" FontSize="17" Margin="0,16,0,12" Height="42" VerticalContentAlignment="Center" TextChanged="Filter"/>
+        <ListBox Grid.Row="2" x:Name="Results" Background="{DynamicResource CardBackground}" Foreground="{DynamicResource TextPrimary}"
+                 BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <Button HorizontalContentAlignment="Left" Padding="12,8" Background="Transparent" BorderThickness="0" Click="Choose" ToolTip="{Binding Hint}">
+                        <StackPanel><TextBlock Text="{Binding Title}" Foreground="{DynamicResource TextPrimary}" FontSize="15" FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding Hint}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" FontSize="12"/></StackPanel>
+                    </Button>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+        <TextBlock x:Name="Empty" Grid.Row="2" Text="Ничего не найдено. Попробуйте «диск» или «программы»." HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}"/>
+        <TextBlock Grid.Row="3" Margin="0,14,0,0" Text="↑ ↓   Выбор       Enter   Открыть       Esc   Закрыть" Foreground="{DynamicResource TextSecondary}"/>
+    </Grid>
+</Window>

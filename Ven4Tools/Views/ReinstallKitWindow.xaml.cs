@@ -1,3 +1,4 @@
+using Microsoft.Win32;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -173,7 +174,8 @@ namespace Ven4Tools.Views
                         AppLogger.Write($"⚠️ Файл ответов для установки Windows не записан: {ex.Message}");
                     }
                 }
-                ShowStatus(summary, error: false);
+                _summary = summary;
+                VerifyStep();
                 AppLogger.Write($"💾 Набор «Перед переустановкой» собран: драйверов {result.Drivers?.ToString() ?? "—"}, " +
                                 $"профилей Wi-Fi {result.WifiProfiles?.ToString() ?? "—"}, программ каталога {result.CatalogApps?.ToString() ?? "—"}");
             }
@@ -208,7 +210,12 @@ namespace Ven4Tools.Views
             // незагруженный каталог: набор с нулём программ выглядел бы исправным.
             string? warning = null;
             if (rows.Count == 0)
+            {
+                var manual = await Task.Run(RegistryPrograms);
+                if (manual.Count > 0)
+                    return ([], manual, "WinGet не вернул список. Программы из реестра сохранены для ручной установки.");
                 warning = $"Список программ не получен (winget, код {code}) — в наборе нет программ. Проверьте winget и соберите набор ещё раз.";
+            }
             else if (CatalogLoaderService.State.UsableCatalog == null)
                 warning = "Каталог Ven4Tools не загружен — программы каталога в набор не попали. Дождитесь загрузки каталога и соберите набор ещё раз.";
             var installedIds = new HashSet<string>(rows.Select(r => r.WingetId), StringComparer.OrdinalIgnoreCase);
@@ -222,6 +229,37 @@ namespace Ven4Tools.Views
                     .ToList();
 
             return (catalogApps, rows.Select(r => new KitInstalledProgram(r.Name, r.WingetId, r.Source)).ToList(), warning);
+        }
+
+        private static List<KitInstalledProgram> RegistryPrograms()
+        {
+            var names = new HashSet<string>(StringComparer.CurrentCultureIgnoreCase);
+            foreach (var hive in new[] { RegistryHive.LocalMachine, RegistryHive.CurrentUser })
+            foreach (var view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
+            {
+                try
+                {
+                    using var root = RegistryKey.OpenBaseKey(hive, view);
+                    using var list = root.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall");
+                    if (list == null) continue;
+                    foreach (var id in list.GetSubKeyNames())
+                    {
+                        try
+                        {
+                            using var entry = list.OpenSubKey(id);
+                            if (entry == null || entry.GetValue("SystemComponent") is 1 ||
+                                entry.GetValue("ParentKeyName") != null || entry.GetValue("ReleaseType") is "Update" or "Hotfix" or "Security Update" ||
+                                entry.GetValue("DisplayName") is not string title || string.IsNullOrWhiteSpace(title)) continue;
+                            var version = entry.GetValue("DisplayVersion") as string;
+                            var label = string.IsNullOrWhiteSpace(version) ? title : title + " · " + version;
+                            names.Add(label.ReplaceLineEndings(" ").Trim());
+                        }
+                        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
+                    }
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
+            }
+            return names.Select(name => new KitInstalledProgram(name, "", "")).ToList();
         }
 
         private static async Task<bool> ExportWingetAsync(string path)
@@ -251,6 +289,38 @@ namespace Ven4Tools.Views
                 text.Append("\n⚠️ " + warning);
             text.Append($"\n\nПосле переустановки Windows откройте {ReinstallKitBuilder.LauncherFileName} из папки набора.");
             return text.ToString();
+        }
+
+        private string _summary = "";
+        private bool _instructions;
+
+        private void VerifyStep()
+        {
+            _instructions = false;
+            Destination.Visibility = OptionsPanel.Visibility = KitHint.Visibility = btnBuildKit.Visibility = Visibility.Collapsed;
+            KitBack.Visibility = Visibility.Visible;
+            StepTitle.Text = "2 / 3 · Проверка файлов на носителе";
+            var missing = ReinstallKitBuilder.CheckFiles(_builtFolder!);
+            KitNext.Visibility = missing.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+            ShowStatus(_summary + "\n\n" + (missing.Length == 0 ? "Файл восстановления и сценарий запуска записаны." :
+                "Не прошли проверку файлы " + string.Join(", ", missing)), missing.Length != 0);
+        }
+
+        private void RestoreStep(object sender, RoutedEventArgs e)
+        {
+            _instructions = true;
+            KitNext.Visibility = Visibility.Collapsed;
+            StepTitle.Text = "3 / 3 · Восстановление";
+            ShowStatus("До переустановки отдельно скопируйте личные файлы. Сохраните набор вне системного диска.\n\nПосле установки Windows подключите носитель и откройте папку набора. Запустите restore.cmd и проверьте список программ для ручной установки.\n\n" + _builtFolder, false);
+        }
+
+        private void BackStep(object sender, RoutedEventArgs e)
+        {
+            if (_instructions) { VerifyStep(); return; }
+            StepTitle.Text = "1 / 3 · Выберите содержимое набора";
+            Destination.Visibility = OptionsPanel.Visibility = KitHint.Visibility = btnBuildKit.Visibility = Visibility.Visible;
+            KitBack.Visibility = KitNext.Visibility = Visibility.Collapsed;
+            ShowStatus(_summary, false);
         }
 
         private void SetBusy(bool busy)

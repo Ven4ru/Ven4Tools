@@ -80,7 +80,8 @@ namespace Ven4Tools.ViewModels
 
         private async Task BuildOfflineKitCoreAsync()
         {
-            var candidates = _cacheAppItems.Where(a => OfflineService.HasCachedInstaller(a.Id)).ToList();
+            var chosen = _cacheAppItems.Where(a => a.IsSelected).ToList();
+            var candidates = chosen.Count > 0 ? chosen : _cacheAppItems.Where(a => OfflineService.HasCachedInstaller(a.Id)).ToList();
             if (candidates.Count == 0)
             {
                 OfflineKitStatusText = "❌ В кэше нет ни одного установщика. Отметьте программы и нажмите «Скачать выбранные в кэш».";
@@ -100,14 +101,38 @@ namespace Ven4Tools.ViewModels
             }
             if (cached.Count == 0)
             {
-                OfflineKitStatusText = "❌ Установщики в кэше устарели: их контрольные суммы не сходятся с каталогом. Скачайте их в кэш заново.";
+                OfflineKitStatusText = "❌ Для этих программ нет проверенных установщиков. Скачайте их в кэш заново.";
                 return;
             }
 
             string kitRoot = OfflineService.CacheBasePath;
+            string plan;
+            long clientBytes = 0;
+            try
+            {
+                plan = await Task.Run(() =>
+                {
+                    long size = cached.Sum(id => new System.IO.FileInfo(OfflineService.GetCachedInstallerPath(id)!).Length);
+                    clientBytes = OfflineKitBuilder.ClientBytes(AppContext.BaseDirectory, System.IO.Path.Combine(kitRoot, OfflineKitBuilder.ClientFolderName));
+                    string free = "";
+                    var root = System.IO.Path.GetPathRoot(System.IO.Path.GetFullPath(kitRoot));
+                    if (root is { Length: 3 })
+                        free = $"Свободно на носителе {new System.IO.DriveInfo(root).AvailableFreeSpace / 1048576:N0} МБ\n";
+                    return $"Проверенные установщики занимают {size / 1048576:N0} МБ\n" + free;
+                });
+            }
+            catch (Exception ex)
+            {
+                OfflineKitStatusText = "Проверьте доступность кэша. " + ex.Message;
+                return;
+            }
+            plan += string.Join(", ", candidates.Where(x => cached.Contains(x.Id)).Take(8).Select(x => x.DisplayName));
+            if (cached.Count > 8) plan += "…";
+            if (stale.Count > 0) plan += $"\nНе прошли проверку ({stale.Count}) — " + string.Join(", ", stale.Take(6));
+            OfflineKitStatusText = plan;
             if (MessageBox.Show(
-                    $"В папку кэша будут добавлены копия клиента (около 250 МБ), файл ответа и файл запуска.\n\n" +
-                    $"Папка: {kitRoot}\nПрограмм в наборе: {cached.Count}\n\nПродолжить?",
+                    $"В папку кэша будут добавлены копия клиента ({(clientBytes + 1048575) / 1048576} МБ), файл ответа и файл запуска.\n\n" +
+                    $"Папка: {kitRoot}\nПрограмм в наборе: {cached.Count}\n{plan}\n\nПродолжить?",
                     "Переносной офлайн-набор", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
                 return;
 
@@ -120,7 +145,7 @@ namespace Ven4Tools.ViewModels
                     $"✅ Набор готов: программ {result.Apps}, клиент {result.ClientBytes / 1024 / 1024} МБ. " +
                     $"На другом компьютере откройте {OfflineKitBuilder.LauncherFileName} из этой папки." +
                     (stale.Count > 0
-                        ? $"\n⚠️ Не вошли (установщик в кэше устарел, скачайте заново): {string.Join(", ", stale)}."
+                        ? $"\n⚠️ Не вошли (нет проверенного установщика в кэше): {string.Join(", ", stale)}."
                         : "");
                 AppLogger.Write($"💾 Переносной офлайн-набор собран: программ {result.Apps}, файлов клиента {result.ClientFiles}");
             }

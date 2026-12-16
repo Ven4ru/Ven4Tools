@@ -56,6 +56,16 @@ namespace Ven4Tools.ViewModels
 
         private bool _catalogLoading;
 
+        private async Task RefreshPopularAsync(Ven4Tools.Models.MasterCatalog catalog)
+        {
+            if (await PopularApps.RefreshAsync(System.Linq.Enumerable.Select(catalog.Apps, a => a.Id)) &&
+                ReferenceEquals(catalog, _catalog))
+            {
+                RefreshCategoryChips();
+                AppsView.Refresh();
+            }
+        }
+
         private async Task LoadCoreAsync(bool forceReload)
         {
             CatalogErrorVisible = false;
@@ -80,6 +90,8 @@ namespace Ven4Tools.ViewModels
                 }
 
                 _catalog = catalog;
+                if (catalog.Source is "hosting" or "cdn" or "online" or "gitverse")
+                    _ = RefreshPopularAsync(catalog);
                 SyncCatalogToAppManager();
                 _appManager.LoadAlternativeSources();
                 _appManager.ReloadHiddenApps();

@@ -104,7 +104,7 @@ public partial class App : Application
             // завершаем процесс сами, точным кодом возврата, без зависимости от
             // подсчёта окон.
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
-            var window = new MainWindow();
+            var window = new MainWindow(localInstall: true);
 
             // КРИТИЧНО: не блокировать здесь синхронно (.GetAwaiter().GetResult()) —
             // Dispatcher.Run() запускается только ПОСЛЕ возврата из OnStartup, а
@@ -128,6 +128,16 @@ public partial class App : Application
 
         if (!createdNew)
         {
+            // Запуск продолжения после обновления Windows (запись автозапуска, см.
+            // WindowsCetUpdate) при уже открытом лаунчере — его работу делает открытый;
+            // сообщать человеку не о чем.
+            if (Array.Exists(e.Args, a => string.Equals(a, Services.WindowsCetUpdate.AfterUpdateSwitch, StringComparison.OrdinalIgnoreCase)))
+            {
+                _mutex.Dispose();
+                _mutex = null;
+                Shutdown();
+                return;
+            }
             MessageBox.Show(
                 "Ven4Tools Launcher уже запущен.",
                 "Уже запущен",

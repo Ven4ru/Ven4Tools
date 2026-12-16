@@ -179,6 +179,7 @@ namespace Ven4Tools.ViewModels
                     StatusText = enable
                         ? $"✅ Включено: {row.Name}. Запустится при следующем входе в Windows."
                         : $"✅ Выключено: {row.Name}. Подействует при следующем входе в Windows.";
+                    NoticeHistory.Default.Add(Tr("Автозагрузка"), StatusText);
                 }
                 else
                 {

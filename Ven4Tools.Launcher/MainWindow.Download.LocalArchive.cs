@@ -104,6 +104,25 @@ namespace Ven4Tools.Launcher
                 allowDowngrade ? LocalArchiveDowngradeMode.Allow : LocalArchiveDowngradeMode.Refuse);
         }
 
+        // Ven4Tools.exe в корне архива собран с CET_COMPAT (обычная сборка клиента).
+        // Нечитаемый архив — false: его разбор и отказ — дело распаковки ниже.
+        private static bool ArchiveClientHasCet(string archivePath)
+        {
+            try
+            {
+                using var zip = System.IO.Compression.ZipFile.OpenRead(archivePath);
+                var entry = zip.Entries.FirstOrDefault(e =>
+                    string.Equals(e.FullName, LauncherPaths.ClientExeName, StringComparison.OrdinalIgnoreCase));
+                if (entry == null) return false;
+                using var s = entry.Open();
+                return PeCetCompat.IsCetCompat(s);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         internal async Task<LocalArchiveInstallResult> InstallFromLocalArchiveAsync(
             string archivePath, CancellationToken token, bool silent, LocalArchiveDowngradeMode downgradeMode)
         {
@@ -151,6 +170,23 @@ namespace Ven4Tools.Launcher
                 AddLog(result.Outcome == LocalArchiveOutcome.Offline
                     ? $"✅ Офлайн-подпись подтверждена (версия {result.Version})"
                     : $"✅ Подтверждено по списку исторических версий (версия {result.Version})");
+
+                // Сборка для Windows 10 без обновлений не ставит обычный клиент: он
+                // подписан тем же ключом, но собран с CET и на такой Windows падает.
+                if (LauncherEdition.ClientUsesLegacyBuild && ArchiveClientHasCet(archivePath))
+                {
+                    const string cetRefusal =
+                        "Этот архив — Ven4Tools для обновлённой Windows: на Windows 10 без обновлений он не запустится. " +
+                        "Скачайте архив версии для Windows 10 без обновлений (в имени файла «win10legacy»).";
+                    Dispatcher.Invoke(() => txtDownloadStatus.Text = "Отклонено");
+                    Dispatcher.Invoke(() => SetOperationStage(0));
+                    AddLog($"⛔ {cetRefusal}");
+                    if (!silent)
+                        Dispatcher.Invoke(() => MessageBox.Show(
+                            cetRefusal, "Установка отклонена",
+                            MessageBoxButton.OK, MessageBoxImage.Error));
+                    return new LocalArchiveInstallResult(LocalArchiveInstallStatus.Failed, cetRefusal);
+                }
 
                 // Понижение версии. Подпись говорит, что архив подлинный, но не что он
                 // свежий: старая сборка подписана так же правильно, а исправлений после

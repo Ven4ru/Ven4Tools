@@ -90,6 +90,12 @@ namespace Ven4Tools.ViewModels
             }
             else if (Views.UiGuards.WarnIfInstallBusy()) return null;
 
+            if (unattended == null && PendingInstallQueue.Default.Peek(DateTime.UtcNow) != null &&
+                MessageBox.Show("Новая установка заменит отложенную очередь. Продолжить?",
+                    "Ven4Tools", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+                return null;
+
+            using var session = InstallHistoryService.BeginSession();
             InstallProgress.Clear();
             ClearFailedInstalls();
             OverallProgressPercentage = 0;
@@ -356,7 +362,7 @@ namespace Ven4Tools.ViewModels
                         if (result.Progress.RebootRequired) tally.RebootRows.Add(row);
                     }
                     PendingInstallQueue.Default.MarkDone(row.AppId);
-                    TrackVersion(row, version, result.Progress.Outcome);
+                    TrackVersion(row, version, result.Progress.Outcome, result.Message == InstallationService.AlreadyInstalledSkippedMessage);
                     row.JustInstalled = true;
                 }
                 else
@@ -373,8 +379,9 @@ namespace Ven4Tools.ViewModels
         /// Записывает выбранную версию как поставленную — только если установка подтверждена:
         /// «уже установлено» и «не удалось подтвердить» тоже успех, но версия там другая.
         /// </summary>
-        private void TrackVersion(AppRowViewModel row, string? version, InstallOutcome outcome)
+        private void TrackVersion(AppRowViewModel row, string? version, InstallOutcome outcome, bool skipped)
         {
+            _ = InstallStatistics.ReportAsync(row.IsUserAdded, skipped, outcome, row.AppId);
             if (ShouldTrackVersion(version, outcome))
                 _versionTracker.TrackInstall(row.AppId, version!, row.LatestVersion ?? version!);
         }
@@ -558,7 +565,7 @@ namespace Ven4Tools.ViewModels
                 row.IsSelected = false;
                 // Та же запись версии, что и в обычной пакетной установке
                 // (InstallSelectedAsync выше в этом файле).
-                TrackVersion(row, version, result.Progress.Outcome);
+                TrackVersion(row, version, result.Progress.Outcome, result.Message == InstallationService.AlreadyInstalledSkippedMessage);
                 Log($"✅ Повторная установка удалась: {row.DisplayName}");
                 FailedInstalls.Remove(item);
                 RaiseFailedInstallsChanged();

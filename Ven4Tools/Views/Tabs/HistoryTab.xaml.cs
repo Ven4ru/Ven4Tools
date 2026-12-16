@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -75,6 +76,16 @@ namespace Ven4Tools.Views.Tabs
         {
             string text = txtHistorySearch.Text;
             _viewModel.SearchText = text == (string)txtHistorySearch.Tag ? "" : text;
+        }
+
+        internal event Action<string[]>? RetryRequested;
+
+        private void RetrySelection(object sender, RoutedEventArgs e)
+        {
+            var ids = _viewModel.FilteredEntries.Where(x => !x.Success && x.CanReinstall && !string.IsNullOrWhiteSpace(x.AppId))
+                .Select(x => x.AppId).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            if (ids.Length > 0) RetryRequested?.Invoke(ids);
+            else MessageBox.Show("Нет неудачных установок из каталога в текущем списке.", "Ven4Tools");
         }
 
         public Task RefreshAsync() => _viewModel.RefreshAsync();

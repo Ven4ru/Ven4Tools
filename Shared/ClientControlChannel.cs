@@ -12,11 +12,13 @@ namespace Ven4Tools.Shared
     {
         internal const string PipeName = "Ven4Tools.Client.Control.v1";
         private readonly Action _shutdownRequested;
+        private readonly Action<string>? _navigate;
         private readonly CancellationTokenSource _cts = new();
         private Task? _listenTask;
 
-        public ClientControlServer(Action shutdownRequested)
+        public ClientControlServer(Action shutdownRequested, Action<string>? navigate = null)
         {
+            _navigate = navigate;
             _shutdownRequested = shutdownRequested ?? throw new ArgumentNullException(nameof(shutdownRequested));
         }
 
@@ -46,6 +48,8 @@ namespace Ven4Tools.Shared
                     string? command = await reader.ReadLineAsync(token);
                     if (string.Equals(command, "shutdown", StringComparison.Ordinal))
                         _shutdownRequested();
+                    else if (command is not null && ClientControlChannel.IsPage(command))
+                        _navigate?.Invoke(command);
                 }
                 catch (OperationCanceledException) when (token.IsCancellationRequested)
                 {
@@ -95,7 +99,13 @@ namespace Ven4Tools.Shared
 
     internal static class ClientControlChannel
     {
-        public static async Task<bool> RequestShutdownAsync(int timeoutMs = 2000)
+        // Разрешены только переходы на страницы, без команд установки и параметров.
+        public static bool IsPage(string page) => page is "catalog" or "diagnostics" or "disk" or "updates" or "overview" or "search" or "review";
+        public static Task<bool> RequestShutdownAsync(int timeoutMs = 2000) => SendAsync("shutdown", timeoutMs);
+        public static Task<bool> OpenPageAsync(string page) =>
+            IsPage(page) ? SendAsync(page, 600) : Task.FromResult(false);
+
+        private static async Task<bool> SendAsync(string command, int timeoutMs)
         {
             using var timeout = new CancellationTokenSource(timeoutMs);
             try
@@ -115,7 +125,7 @@ namespace Ven4Tools.Shared
                     return false;
 
                 await using var writer = new StreamWriter(pipe, leaveOpen: true) { AutoFlush = true };
-                await writer.WriteLineAsync("shutdown".AsMemory(), timeout.Token);
+                await writer.WriteLineAsync(command.AsMemory(), timeout.Token);
                 return true;
             }
             catch (OperationCanceledException)

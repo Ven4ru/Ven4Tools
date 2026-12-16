@@ -13,6 +13,67 @@ namespace Ven4Tools.Launcher
     {
         private readonly MainWindow _owner;
 
+        private async Task RefreshReadinessAsync(string folder)
+        {
+            Readiness.Text = Tr("Проверяем компоненты…");
+            string text;
+            try { text = await Task.Run(() => DescribeInstallation(folder)); }
+            catch (Exception ex)
+            {
+                LauncherLog.Write($"[Readiness] {ex.GetType().Name}");
+                text = Tr("Не удалось проверить компоненты");
+            }
+            if (folder == _owner.CurrentClientPath) Readiness.Text = text;
+        }
+
+        private static string DescribeInstallation(string folder)
+        {
+            string os = System.Runtime.InteropServices.RuntimeInformation.OSDescription;
+            string edition = LauncherEdition.ClientUsesLegacyBuild ? Tr("Для Windows 10 без обновлений") : Tr("Обычная версия");
+            string client = Tr("Клиент не найден");
+            string winget = Tr("WinGet не найден");
+            try
+            {
+                string exe = System.IO.Path.Combine(folder, LauncherPaths.ClientExeName);
+                if (System.IO.File.Exists(exe))
+                {
+                    client = Tr("Клиент найден");
+                    var options = new System.IO.EnumerationOptions
+                    {
+                        RecurseSubdirectories = true, AttributesToSkip = System.IO.FileAttributes.ReparsePoint,
+                        IgnoreInaccessible = false
+                    };
+                    long bytes = 0;
+                    foreach (var file in new System.IO.DirectoryInfo(folder).EnumerateFiles("*", options)) bytes += file.Length;
+                    client = Tr($"Размер папки клиента: {bytes / 1048576d:F1} МБ");
+                }
+            }
+            catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or ArgumentException) { }
+            try { if (!string.IsNullOrEmpty(TrustedExecutablePaths.ResolveWinget())) winget = Tr("WinGet доступен"); }
+            catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
+            return string.Join(Environment.NewLine, os, edition, client, folder, winget);
+        }
+
+        private void Manage(object sender, RoutedEventArgs e)
+        {
+            if (sender is not Button { DataContext: Button action } || !action.IsEnabled) return;
+            Close();
+            if (sender == TestClient) _owner.OpenClientPage("start");
+            else action.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }
+
+        private void Troubleshoot(object sender, RoutedEventArgs e)
+        {
+            if (Issue.SelectedIndex == 2)
+            {
+                if (_owner.btnFindClient.IsEnabled) { Close(); _owner.btnFindClient.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); }
+                return;
+            }
+            Button action = Issue.SelectedIndex == 1 ? btnConnectionDiagnostics : btnCheckIntegrity;
+            action.BringIntoView();
+            action.Focus();
+        }
+
         // Программная установка значений в Sync поднимает и SelectionChanged у
         // ComboBox, и Checked/Unchecked у флажков-переключателей — глушим обработчики
         // на время синхронизации, чтобы не было каскада Save/обратной записи того же
@@ -43,6 +104,31 @@ namespace Ven4Tools.Launcher
         {
             InitializeComponent();
             _owner = owner;
+            InstallParts.DataContext = owner.btnInstallMissing;
+            LocateClient.DataContext = owner.btnFindClient;
+            RemoveClient.DataContext = owner.btnDeleteClient;
+            TestClient.DataContext = owner.btnLaunchApp;
+            var (theme, linked) = Shared.SharedAppearance.Read();
+            foreach (ComboBoxItem item in ThemeChoice.Items)
+                if ((string)item.Tag == (theme ?? "dark")) ThemeChoice.SelectedItem = item;
+            LinkTheme.IsChecked = linked;
+            AnimateLauncher.IsChecked = Shared.MotionService.Enabled;
+            AnimateLauncher.IsEnabled = Environment.GetEnvironmentVariable("VEN4TOOLS_REDUCE_MOTION") != "1";
+            AnimateLauncher.Click += (_, _) =>
+            {
+                owner.SaveMotion(AnimateLauncher.IsChecked == true);
+                AnimateLauncher.IsChecked = Shared.MotionService.Enabled;
+            };
+            void ChangeAppearance(object sender, RoutedEventArgs e)
+            {
+                if (ThemeChoice.SelectedItem is not ComboBoxItem item) return;
+                if (Shared.SharedAppearance.Save((string)item.Tag, LinkTheme.IsChecked == true))
+                    _owner.ApplyLauncherAppearance();
+                else MessageBox.Show(Tr("Не удалось сохранить настройки"));
+            }
+            ThemeChoice.SelectionChanged += ChangeAppearance;
+            LinkTheme.Click += ChangeAppearance;
+            MaxHeight = Math.Max(360, SystemParameters.WorkArea.Height - 24);
             Sync(backgroundUpdates, startMinimized, autostart, autoUpdateClient, downloadSource);
             InitInstallFolderBlock();
             InitTrustNetworkBlocks();

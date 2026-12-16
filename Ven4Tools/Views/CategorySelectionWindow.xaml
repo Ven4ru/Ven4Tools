@@ -175,12 +175,24 @@
         </Grid>
 
         <!-- Footer -->
-        <Button x:Name="btnContinue" Style="{StaticResource PrimaryButtonStyle}" Grid.Row="2"
+        <StackPanel Grid.Row="2" Margin="0,14,0,0">
+        <DockPanel>
+            <TextBlock Text="С чего начать?" VerticalAlignment="Center" Margin="0,0,16,0"/>
+            <ComboBox x:Name="FirstTask" SelectedIndex="0" Height="34">
+                <ComboBoxItem Content="Обзор" Tag="overview"/>
+                <ComboBoxItem Content="Собрать набор программ" Tag="catalog"/>
+                <ComboBoxItem Content="Проверить компьютер" Tag="diagnostics"/>
+                <ComboBoxItem Content="Перед переустановкой" Tag="kit"/>
+                <ComboBoxItem Content="Освободить место на диске" Tag="disk"/>
+            </ComboBox>
+        </DockPanel>
+        <Button x:Name="btnContinue" Style="{StaticResource PrimaryButtonStyle}"
                 Content="Продолжить"
                 ToolTip="Сохранит выбранные категории и откроет основной интерфейс клиента."
-                Height="32" MinWidth="200" Padding="16,0" Margin="0,24,0,0"
+                Height="32" MinWidth="200" Padding="16,0" Margin="0,12,0,0"
                 HorizontalAlignment="Center"
                 IsEnabled="False"
                 Click="BtnContinue_Click"/>
+        </StackPanel>
     </Grid>
 </Window>

@@ -19,6 +19,16 @@ public sealed class PendingInstallQueueTests : IDisposable
         _queue = new PendingInstallQueue(_path);
     }
 
+    [Fact]
+    public void OverviewRefreshPreservesResumedVersions()
+    {
+        _queue.Begin(["firefox"], "C:", new Dictionary<string, string> { ["firefox"] = "142.0" });
+        var request = _queue.Load(DateTime.UtcNow)!;
+        var preview = _queue.Peek(DateTime.UtcNow)!;
+        Assert.Equal("142.0", _queue.VersionsFor(request.AppIds)["firefox"]);
+        Assert.Empty(_queue.VersionsFor(preview.AppIds));
+    }
+
     public void Dispose()
     {
         try { Directory.Delete(_dir, recursive: true); } catch { }

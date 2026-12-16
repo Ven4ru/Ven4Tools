@@ -15,6 +15,33 @@ namespace Ven4Tools.Launcher
 {
     public partial class MainWindow
     {
+        private FallbackDownloader? _activeTransfer;
+        private TransferMeter _meter = new();
+
+        private void PauseDownload(object sender, RoutedEventArgs e)
+        {
+            if (_activeTransfer is not { } download) return;
+            if (download.IsPaused)
+            {
+                Interlocked.Exchange(ref _meter, new TransferMeter());
+                download.Resume();
+                btnPauseDownload.Content = Tr("Пауза");
+                txtDownloadStatus.Text = Tr("Загрузка продолжается");
+            }
+            else
+            {
+                download.Pause();
+                btnPauseDownload.Content = Tr("Продолжить");
+                txtDownloadStatus.Text = Tr("Загрузка приостановлена");
+            }
+        }
+
+        private void EndTransfer()
+        {
+            _activeTransfer = null;
+            btnPauseDownload.Visibility = Visibility.Collapsed;
+        }
+
         private void BtnSelectFolder_Click(object sender, RoutedEventArgs e)
         {
             if (_isUiTestMode)
@@ -206,7 +233,8 @@ namespace Ven4Tools.Launcher
                 version.MirrorHostingUrl,
                 version.GithubUrl ?? version.DownloadUrl,
                 _httpClient,
-                ipPinned);
+                ipPinned,
+                GitVerseMirror.Artifact(version.Version, version.ExpectedSha256, launcher: false, cdnUrl: version.CdnUrl));
         }
 
         // Версия клиента на диске (null — не установлен или не читается): нужна политике
@@ -319,7 +347,9 @@ namespace Ven4Tools.Launcher
                 // ошибку для пользователя; отказ пользователя закрыть клиент и
                 // небезопасный путь установки (Aborted) полный путь тоже не спасёт —
                 // он упёрся бы в те же проверки, только после лишних сотен мегабайт.
-                var deltaOutcome = await TryDeltaUpdateAsync(version, token, silent);
+                var deltaOutcome = _downloadSource == DownloadSource.GitVerse && candidates.Any(c => GitVerseMirror.IsArtifact(c.Url))
+                    ? DeltaUpdateOutcome.FallBackToFullDownload
+                    : await TryDeltaUpdateAsync(version, token, silent);
                 if (deltaOutcome == DeltaUpdateOutcome.Installed)
                 {
                     HideCancelButton();
@@ -347,7 +377,10 @@ namespace Ven4Tools.Launcher
                     AddLog($"⚠️ Для версии {version.Version} нет подтверждённого SHA256: {why.Reason} — архив будет проверен по встроенной подписи");
                 }
 
-                var downloader = new FallbackDownloader();
+                _meter = new TransferMeter();
+                var downloader = _activeTransfer = new FallbackDownloader();
+                btnPauseDownload.Content = Tr("Пауза");
+                btnPauseDownload.Visibility = silent ? Visibility.Collapsed : Visibility.Visible;
                 // using держит FileShare.Read-хендл на tempZip открытым до конца метода
                 // (в т.ч. через SafeZipExtractor.ExtractAsync ниже) — закрывает окно TOCTOU
                 // между проверкой SHA256 внутри DownloadAsync и распаковкой архива.
@@ -363,15 +396,14 @@ namespace Ven4Tools.Launcher
                     // должен блокировать поток загрузки в ожидании отрисовки.
                     progress: (received, total) =>
                     {
-                        if (total is > 0)
+                        var sample = Volatile.Read(ref _meter).Measure(received, total, System.Environment.TickCount64);
+                        if (sample == null) return;
+                        Dispatcher.BeginInvoke(() =>
                         {
-                            int percent = (int)((double)received / total.Value * 100);
-                            Dispatcher.BeginInvoke(() =>
-                            {
-                                progressDownload.Value = percent;
-                                txtDownloadStatus.Text = $"Скачивание: {percent}%";
-                            });
-                        }
+                            if (_activeTransfer != downloader || downloader.IsPaused) return;
+                            if (sample.Percent is int percent) progressDownload.Value = percent;
+                            txtDownloadStatus.Text = sample.Display();
+                        });
                     },
                     switchingTo: (label, reason) =>
                     {
@@ -382,9 +414,11 @@ namespace Ven4Tools.Launcher
                         // покажет это первым же обновлением.
                         Dispatcher.BeginInvoke(() =>
                         {
+                            if (_activeTransfer != downloader || downloader.IsPaused) return;
                             txtDownloadStatus.Text = $"Смена источника: {label}...";
                         });
                     });
+                EndTransfer();
                 string usedSource = downloadResult.SourceLabel;
                 AddLog($"📥 Источник загрузки: {usedSource}");
 
@@ -454,6 +488,7 @@ namespace Ven4Tools.Launcher
             }
             finally
             {
+                EndTransfer();
                 // Очистка временных файлов в любом исходе: успех, ошибка, отмена
                 // и ранний return (клиент запущен). Несколько попыток на случай,
                 // если файл ещё держит распаковщик/антивирус.

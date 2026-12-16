@@ -32,6 +32,7 @@ namespace Ven4Tools.Launcher
         private async Task RefreshClientFolderInfoAsync()
         {
             string path = _owner.CurrentClientPath;
+            _ = RefreshReadinessAsync(path);
             txtClientFolderPath.Text = path;
             txtClientFolderRisk.Visibility = Visibility.Collapsed;
 

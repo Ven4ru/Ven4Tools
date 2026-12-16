@@ -58,7 +58,9 @@ namespace Ven4Tools.Launcher
                         AddLog($"🌐 CDN доступен: клиент {cdnInfo.Client.Version}");
                     else
                     {
-                        AddLog("⚠️ CDN недоступен, использую GitHub как основной источник");
+                        AddLog(LauncherEdition.UsesGitHubReleases
+                            ? "⚠️ CDN недоступен, использую GitHub как основной источник"
+                            : "⚠️ Манифест CDN недоступен — список версий клиента не получен");
                         if (!string.IsNullOrEmpty(cdnFailure))
                             AddLog($"   ↳ {cdnFailure}");
                     }
@@ -73,6 +75,19 @@ namespace Ven4Tools.Launcher
                     }
                 }
                 catch { AddLog("⚠️ CDN недоступен, использую GitHub как основной источник"); }
+
+                // Сборка для Windows 10 без обновлений: версии клиента — только из её
+                // подписанного манифеста. В релизах GitHub обычный клиент с CET, который
+                // на такой Windows падает при запуске.
+                if (!LauncherEdition.UsesGitHubReleases)
+                {
+                    if (!TryUseCdnAsVersionList(cdnInfo, "сборка для Windows 10 без обновлений"))
+                    {
+                        UpdateVersionDisplay(null);
+                        CheckExistingClient();
+                    }
+                    return;
+                }
 
                 AddLog("🔍 Загрузка списка версий с GitHub...");
                 var gitHubService = new GitHubService();
@@ -218,6 +233,8 @@ namespace Ven4Tools.Launcher
 
         private void SetLaunchButtonState(LaunchButtonState state)
         {
+            btnRunCurrent.Visibility = state == LaunchButtonState.Update ? Visibility.Visible : Visibility.Collapsed;
+            quickPages.Visibility = state == LaunchButtonState.Download ? Visibility.Collapsed : Visibility.Visible;
             btnLaunchApp.Content = state switch
             {
                 LaunchButtonState.Launch   => "🚀 Запустить Ven4Tools",
@@ -275,6 +292,28 @@ namespace Ven4Tools.Launcher
 
             string installedVersion = FileVersionInfo.GetVersionInfo(clientExe).FileVersion ?? "0.0.0";
             var latest = _availableVersions.FirstOrDefault(v => v.IsLatest);
+
+            // Сборка для Windows 10 без обновлений: клиент на диске может быть не того
+            // канала, что нужен этой Windows. Обычный клиент (с CET) на необновлённой
+            // Windows падает при запуске; клиент без CET после обновления Windows работает,
+            // но без защиты теневого стека. Та же версия нужного канала — это обновление.
+            if (LauncherEdition.IsWin10Legacy && latest != null &&
+                !VersionComparer.IsNewer(installedVersion, latest.Version))
+            {
+                bool wantLegacy = LauncherEdition.ClientUsesLegacyBuild;
+                if (PeCetCompat.IsCetCompatFile(clientExe) == wantLegacy)
+                {
+                    _clientUpdateAvailable = true;
+                    _autoInstallClientAfterVersions = true;
+                    UpdateVersionDisplay(latest);
+                    SetLaunchButtonState(LaunchButtonState.Update);
+                    AddLog(wantLegacy
+                        ? $"📢 Установлен клиент для обновлённой Windows — заменю его версией {latest.Version} для Windows 10 без обновлений"
+                        : $"📢 Windows обновлена — заменю клиент обычной версией {latest.Version} с защитой CET");
+                    return;
+                }
+            }
+
             if (latest == null || !VersionComparer.IsNewer(latest.Version, installedVersion))
             {
                 _clientUpdateAvailable = false;

@@ -66,7 +66,8 @@ namespace Ven4Tools.Launcher.Services
                 info.SetupMirrorHostingUrl,
                 info.SetupGithubUrl ?? info.DownloadUrl,
                 _httpClient,
-                ipPinned);
+                ipPinned,
+                GitVerseMirror.Artifact(info.LatestVersion, info.ExpectedSha256, launcher: true, cdnUrl: info.SetupCdnUrl));
         }
 
         /// <summary>
