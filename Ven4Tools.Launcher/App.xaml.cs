@@ -54,7 +54,7 @@ public partial class App : Application
 
         if (Environment.GetEnvironmentVariable("VEN4TOOLS_UI_TEST") == "1")
         {
-            base.OnStartup(e);
+            StartInteractive(e);
             return;
         }
 
@@ -151,6 +151,14 @@ public partial class App : Application
             return;
         }
 
+        StartInteractive(e);
+    }
+
+    private void StartInteractive(StartupEventArgs e)
+    {
+        // WPF opens StartupUri even when OnStartup returns without calling base.
+        // Set it only here so the CLI never creates a second interactive window.
+        StartupUri = new Uri("MainWindow.xaml", UriKind.Relative);
         base.OnStartup(e);
     }
 
