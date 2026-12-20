@@ -2,7 +2,10 @@
 # Сборка пакетов Linux-версии: .tar.gz, .deb, .rpm и SHA256SUMS.
 # Запуск (Linux или WSL, нужны dpkg-deb, rpmbuild, fakeroot):
 #   linux/packaging/build-packages.sh <папка с ven4tools> <версия> <куда сложить>
-# Пример: linux/packaging/build-packages.sh linux/publish/linux-x64 7.1.0 /tmp/out
+# Пример: linux/packaging/build-packages.sh linux/publish/linux-x64 7.3.0 /tmp/out
+# После сборки SHA256SUMS подписывается на машине автора (там ключ обновлений):
+#   Tools/sign-linux-release.ps1 -SumsPath <куда сложить>/SHA256SUMS
+# SHA256SUMS.sig выкладывается в выпуск вместе с пакетами — без неё автообновление выпуск не примет.
 set -euo pipefail
 
 PUB="$1"; VER="$2"; OUT="$3"

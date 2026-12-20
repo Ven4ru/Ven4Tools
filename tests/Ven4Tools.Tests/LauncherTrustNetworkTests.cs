@@ -360,6 +360,15 @@ public sealed class LauncherTrustNetworkTests
     }
 
     [Fact]
+    public void Diagnostics_LegacyShowsGitVerseWithoutSuggestingGitHub()
+    {
+        var probes = new[] { Probe(DiagSource.CdnDomain, false), Probe(DiagSource.Mirror, false), Probe(DiagSource.GitVerse, true) };
+        var lines = ConnectionDiagnostics.Summarize(probes, null);
+        Assert.Contains(lines, line => line.Contains("GitVerse"));
+        Assert.DoesNotContain(lines, line => line.Contains("GitHub"));
+    }
+
+    [Fact]
     public void Diagnostics_NothingWorks_SuggestsWifi()
     {
         var probes = new[] { Probe(DiagSource.CdnDomain, false), Probe(DiagSource.CdnDirectIp, false), Probe(DiagSource.Mirror, false), Probe(DiagSource.GitHub, false) };

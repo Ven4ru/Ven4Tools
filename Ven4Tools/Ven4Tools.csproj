@@ -22,13 +22,26 @@
     <!-- AssemblyVersion/FileVersion намеренно не заданы отдельно: SDK выводит их из
          Version. Иначе литерал AssemblyVersion перебивает Version и рассинхронизируется
          при релизе (реальный билд показывал/отправлял версию отличную от Version). -->
-    <Version>7.3.0</Version>
+    <Version>8.0.0</Version>
     
     <!-- Явная точка входа -->
     <StartupObject>Ven4Tools.App</StartupObject>
     
     <!-- Манифест для прав администратора -->
     <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <!-- Сборка для Windows 10 20H1–22H2 без обновлений: -p:Ven4Legacy=true.
+       .NET 10 по умолчанию ставит в exe флаг CET_COMPAT, и на необновлённой Windows 10
+       процесс падает при старте (0x80131506). Здесь флаг снят, а константа включает
+       отдельный контур обновлений (Services/LauncherEdition.cs у лаунчера).
+       Свои obj и bin обязательны: apphost берётся из obj, и общая папка с обычной
+       сборкой молча унесла бы флаг (или его отсутствие) из одной сборки в другую. -->
+  <PropertyGroup Condition="'$(Ven4Legacy)' == 'true'">
+    <CETCompat>false</CETCompat>
+    <DefineConstants>$(DefineConstants);VEN4_WIN10_LEGACY</DefineConstants>
+    <IntermediateOutputPath>obj\win10legacy\$(Configuration)\</IntermediateOutputPath>
+    <OutputPath>bin\win10legacy\$(Configuration)\</OutputPath>
   </PropertyGroup>
 
   <ItemGroup>
@@ -39,7 +52,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="Resources\embedded_catalog.json" />
+    <EmbeddedResource Include="Resources\embedded_catalog.json" Condition="'$(CatalogPreviewFile)' == ''" />
+    <EmbeddedResource Include="$(CatalogPreviewFile)" LogicalName="Ven4Tools.Resources.embedded_catalog.json" Condition="'$(CatalogPreviewFile)' != ''" />
   </ItemGroup>
 
   <!-- Справочные данные «Диагностики»: словарь кодов синего экрана и правила списка
@@ -83,6 +97,7 @@
   <ItemGroup>
     <Page Include="..\Shared\DesignTokens.xaml" Link="Resources\DesignTokens.xaml" />
     <Compile Include="..\Shared\MotionService.cs" Link="Services\MotionService.cs" />
+    <Compile Include="..\Shared\SharedAppearance.cs" Link="Services\SharedAppearance.cs" />
     <Compile Include="..\Shared\ClientControlChannel.cs" Link="Services\ClientControlChannel.cs" />
     <Compile Include="..\Shared\WindowChromeHelper.cs" Link="Services\WindowChromeHelper.cs" />
     <Compile Include="..\Shared\AuthenticodeVerifier.cs" Link="Services\AuthenticodeVerifier.cs" />

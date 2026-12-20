@@ -23,7 +23,9 @@ namespace Ven4Tools.Views.Tabs
             InitializeComponent();
             DataContext = _viewModel;
             _viewModel.NavigateRequested += key => NavigateRequested?.Invoke(key);
-            Loaded += (_, _) => _viewModel.Attach();
+            DeviceLabel.Text = Environment.MachineName + "   /   Windows " +
+                (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000) ? "11" : "10");
+            Loaded += (_, _) => { _viewModel.Attach(); RefreshPending(); };
             Unloaded += (_, _) => _viewModel.Detach();
             _viewModel.PropertyChanged += (_, e) =>
             {
@@ -36,6 +38,16 @@ namespace Ven4Tools.Views.Tabs
                 }
             };
             ApplyActionEmphasis();
+        }
+
+        private void OpenTask(object sender, RoutedEventArgs e) =>
+            NavigateRequested?.Invoke((string)((Button)sender).Tag);
+
+        internal void RefreshPending()
+        {
+            var pending = Services.PendingInstallQueue.Default.Peek(DateTime.UtcNow);
+            PendingButton.Visibility = pending == null ? Visibility.Collapsed : Visibility.Visible;
+            PendingButton.Content = $"Продолжить установку  ·  Осталось программ: {pending?.AppIds.Count}";
         }
 
         /// <summary>

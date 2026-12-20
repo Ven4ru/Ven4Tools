@@ -22,6 +22,36 @@ public sealed class FallbackDownloaderTests
         new DownloadCandidate(PrimaryUrl, http, "CDN"),
     };
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DeliberatePauseSurvivesIdleTimeoutAndAllowsCancellation(bool cancel)
+    {
+        using var area = new TemporaryDirectory();
+        using var http = new HttpClient(new DelegateHandler(r => Response(r.RequestUri!, "paused")));
+        var downloader = new FallbackDownloader(true, TimeSpan.FromMilliseconds(100));
+        string path = Path.Combine(area.Path, "client.zip");
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+        downloader.Pause();
+        var pending = downloader.DownloadAsync(One(http), path, cts.Token);
+        await Task.Delay(250);
+        Assert.False(pending.IsCompleted);
+        Assert.False(File.Exists(path));
+        if (cancel)
+        {
+            cts.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
+            Assert.False(File.Exists(path));
+            Assert.False(File.Exists(path + ".partial"));
+        }
+        else
+        {
+            downloader.Resume();
+            using var result = await pending;
+            Assert.Equal("paused", File.ReadAllText(path));
+        }
+    }
+
     [Fact]
     public async Task DownloadAsync_UsesFallbackAfterPrimaryFailure()
     {

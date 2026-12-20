@@ -15,6 +15,7 @@ namespace Ven4Tools.ViewModels
                 SetField(ref _themeTag, value);
                 ProfileService.Current.Theme = value;
                 ProfileService.Save();
+                if (SharedAppearance.Read().Linked) SharedAppearance.Save(value, true);
                 ThemeService.Apply(value);
                 ThemeApplied?.Invoke();
             }

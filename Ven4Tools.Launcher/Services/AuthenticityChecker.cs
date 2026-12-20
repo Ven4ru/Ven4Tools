@@ -69,8 +69,10 @@ namespace Ven4Tools.Launcher.Services
     /// </summary>
     internal static class AuthenticityChecker
     {
-        private const string VersionUrl = "https://cdn.ven4tools.ru/version.json";
-        private const string VersionSignatureUrl = "https://cdn.ven4tools.ru/version.json.sig";
+        // Манифест, по которому обновляется сам лаунчер (у сборки для Windows 10 без
+        // обновлений — свой). Клиент сверяется с манифестом своего канала — см. CheckClientAsync.
+        private static string VersionUrl => LauncherEdition.LauncherManifestUrl;
+        private static string VersionSignatureUrl => VersionUrl + ".sig";
         private const string Repo = "Ven4ru/Ven4Tools";
 
         private static readonly HttpClient _http = CreateClient();
@@ -248,8 +250,23 @@ namespace Ven4Tools.Launcher.Services
                 ?? NormalizeSha256(ghAssets?.FirstOrDefault(a => string.Equals(a.Name, setupName, StringComparison.OrdinalIgnoreCase))?.Digest);
             report.PublicationNotes.Add(DescribePublication($"Установщик {setupName}", cdnSetup, ghSetup));
 
-            // 4. Клиент.
-            await CheckClientAsync(report, clientPath, cdn, ct).ConfigureAwait(false);
+            // 4. Клиент. У сборки для Windows 10 без обновлений клиент может быть из
+            // другого манифеста, чем лаунчер (обычный клиент на обновлённой Windows).
+            var clientCdn = cdn;
+            if (!string.Equals(LauncherEdition.ClientManifestUrl, VersionUrl, StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    string cj = await BoundedHttpText.GetStringAsync(_http, LauncherEdition.ClientManifestUrl, ct).ConfigureAwait(false);
+                    string cs = await BoundedHttpText.GetStringAsync(_http, LauncherEdition.ClientManifestUrl + ".sig", ct).ConfigureAwait(false);
+                    clientCdn = UpdateManifestVerifier.Verify(cj, cs) ? JsonSerializer.Deserialize<CdnVersionInfo>(cj) : null;
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+                {
+                    clientCdn = null;
+                }
+            }
+            await CheckClientAsync(report, clientPath, clientCdn, ct).ConfigureAwait(false);
             return report;
         }
 
@@ -376,6 +393,9 @@ namespace Ven4Tools.Launcher.Services
 
         private static async Task<(List<ReleaseAsset>? Assets, string? Error)> GetReleaseAssetsAsync(string tag, CancellationToken ct)
         {
+            // Сборка для Windows 10 без обновлений на GitHub не публикуется — сверять там не с чем.
+            if (!LauncherEdition.UsesGitHubReleases)
+                return (null, "сборка для Windows 10 без обновлений на GitHub не публикуется");
             try
             {
                 string json = await BoundedHttpText.GetStringAsync(_http,

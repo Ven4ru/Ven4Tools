@@ -9,7 +9,7 @@ namespace Ven4Tools.Launcher.Services
     /// </summary>
     public enum DownloadSource
     {
-        /// <summary>Авто: CDN(домен) → CDN(прямой IP) → Хостинг(зеркало) → GitHub.</summary>
+        /// <summary>Авто: CDN(домен) → CDN(прямой IP) → Хостинг(зеркало) → GitHub → GitVerse.</summary>
         Auto,
         /// <summary>GitHub Releases.</summary>
         Github,
@@ -18,6 +18,7 @@ namespace Ven4Tools.Launcher.Services
         /// <summary>CDN по прямому IP без DNS-запроса (SNI/сертификат — штатные).</summary>
         CdnDirectIp,
         /// <summary>Зеркало релизов на хостинге ven4tools.ru/releases/.</summary>
-        HostingMirror
+        HostingMirror,
+        GitVerse
     }
 }

@@ -19,6 +19,14 @@ namespace Ven4Tools.Launcher.Services
             "Ven4Tools", "crash_last.json");
 
         // Имя папки клиента внутри папки установки.
+        internal static string SafeInstallRoot(string root, string dataFolder)
+        {
+            if (!string.IsNullOrWhiteSpace(root) &&
+                InstallPathGuard.IsClientPathSafe(Path.Combine(root, ClientFolderName), dataFolder))
+                return root;
+            return DefaultInstallRoot;
+        }
+
         public const string ClientFolderName = "Ven4Tools_Client";
 
         /// <summary>

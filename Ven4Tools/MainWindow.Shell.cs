@@ -90,6 +90,24 @@ namespace Ven4Tools
             UpdateMascot("overview");
         }
 
+        internal void OpenPage(string key)
+        {
+            if (!Shared.ClientControlChannel.IsPage(key)) return;
+            if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+            Show();
+            Activate();
+            OpenFromOverview(key);
+        }
+
+        internal void RefreshPending() => _overviewTab?.RefreshPending();
+
+        private void SearchTasks(object sender, RoutedEventArgs e)
+        {
+            var dialog = new Views.TaskSearchWindow { Owner = this };
+            if (dialog.ShowDialog() == true && dialog.Selection is string page)
+                OpenFromOverview(page);
+        }
+
         private void OpenFromOverview(string key)
         {
             if (key.StartsWith(ViewModels.OverviewViewModel.ReadySetPrefix, System.StringComparison.Ordinal))
@@ -97,12 +115,38 @@ namespace Ven4Tools
                 var set = ReadySets.Find(key.Substring(ViewModels.OverviewViewModel.ReadySetPrefix.Length));
                 if (set == null) return;
                 NavigateToCatalog(this, null);
-                _catalogTab!.ApplyAppSet(set.AppIds, set.Title);
+                _catalogTab!.ShowScenario(set.Key);
+                _catalogTab.ApplyAppSet(set.AppIds, set.Title);
                 return;
             }
 
             switch (key)
             {
+                case "overview": NavigateToOverview(this, null); break;
+                case "search": SearchTasks(this, new RoutedEventArgs()); break;
+                case "review":
+                    var review = new Views.ReviewWindow { Owner = this };
+                    if (review.ShowDialog() == true && review.Page is { } next) OpenFromOverview(next);
+                    break;
+                case "resume":
+                    if (InstallationService.IsBusy) return;
+                    ((App)Application.Current).OfferResumePendingInstall(this);
+                    RefreshPending();
+                    break;
+                case "disk": NavigateToDiskSpace(this, null); break;
+                case "startup": NavigateToStartup(this, null); break;
+                case "network": NavigateToNetwork(this, null); break;
+                case "personal": NavigateToPersonalization(this, null); break;
+                case "offline":
+                    NavigateToSystem(this, null);
+                    if (_systemTab is { } system)
+                    {
+                        system.OfflinePage.IsSelected = true;
+                        system.Dispatcher.InvokeAsync(() => system.btnBuildOfflineKit.BringIntoView(), System.Windows.Threading.DispatcherPriority.Loaded);
+                    }
+                    break;
+                case "kit": Views.ReinstallKitWindow.ShowFor(Application.Current); break;
+                case "settings": NavigateToSystem(this, null); break;
                 case "catalog": NavigateToCatalog(this, null); break;
                 case "updates":
                     _installedTab ??= new InstalledTab();

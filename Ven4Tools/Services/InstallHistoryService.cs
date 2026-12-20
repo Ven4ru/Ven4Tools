@@ -18,6 +18,19 @@ namespace Ven4Tools.Services
         private readonly string _path;
         private readonly SemaphoreSlim _lock = new(1, 1);
         private const int MaxEntries = 100;
+        private static readonly AsyncLocal<string?> CurrentSession = new();
+
+        internal static IDisposable BeginSession()
+        {
+            var previous = CurrentSession.Value;
+            CurrentSession.Value = Guid.NewGuid().ToString("N");
+            return new SessionScope(previous);
+        }
+
+        private sealed class SessionScope(string? previous) : IDisposable
+        {
+            public void Dispose() => CurrentSession.Value = previous;
+        }
 
         public event Action? Changed;
 
@@ -40,6 +53,7 @@ namespace Ven4Tools.Services
                 if (list == null) return;
                 list.Insert(0, new HistoryEntry
                 {
+                    SessionId   = CurrentSession.Value,
                     AppId       = appId,
                     AppName     = appName,
                     Source      = source,

@@ -84,6 +84,17 @@ namespace Ven4Tools.Services
 
         // Копия клиента без того, что к программе не относится: кэш и журналы тащить
         // с собой незачем. Папка набора внутри папки клиента отклоняется ниже.
+        internal static long ClientBytes(string source, string target)
+        {
+            string root = Path.GetFullPath(source);
+            string destination = Path.GetFullPath(target).TrimEnd(Path.DirectorySeparatorChar);
+            long bytes = 0;
+            foreach (var file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+                if (!IsSameOrInside(file, destination) && !IsTransient(Path.GetRelativePath(root, file)))
+                    bytes += new FileInfo(file).Length;
+            return bytes;
+        }
+
         internal static (int Files, long Bytes) CopyClient(string source, string target, CancellationToken ct)
         {
             string sourceFull = Path.GetFullPath(source).TrimEnd(Path.DirectorySeparatorChar);

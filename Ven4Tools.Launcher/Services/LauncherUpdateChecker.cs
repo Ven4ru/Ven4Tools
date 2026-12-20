@@ -81,6 +81,16 @@ namespace Ven4Tools.Launcher.Services
             var (cdnUpdate, cdnVersion) = await TryCheckViaCdnAsync(currentVersion);
             if (cdnUpdate != null) return cdnUpdate;
 
+            // Сборка для Windows 10 без обновлений обновляется только по своему
+            // манифесту: на GitHub лежат обычные установщики с CET.
+            if (!LauncherEdition.UsesGitHubReleases)
+            {
+                if (cdnVersion != null)
+                    return new UpdateInfo { HasUpdate = false, CurrentVersion = currentVersion, LatestVersion = cdnVersion };
+                Log("Не удалось получить информацию об обновлении лаунчера (манифест CDN недоступен).");
+                return null;
+            }
+
             // 2. GitHub Releases — резерв (или CDN не показал обновления / лаг CDN,
             //    когда релиз уже на GitHub, но ещё не задеплоен на CDN).
             var gitHub = new GitHubService();
@@ -123,7 +133,7 @@ namespace Ven4Tools.Launcher.Services
         /// </summary>
         private static async Task<(UpdateInfo? Update, string? CdnVersion)> TryCheckViaCdnAsync(string currentVersion)
         {
-            using var cdn = new CdnService();
+            using var cdn = new CdnService(manifestUrl: LauncherEdition.LauncherManifestUrl);
             CdnVersionInfo? cdnInfo = await cdn.GetVersionInfoAsync();
             var l = cdnInfo?.Launcher;
             if (l == null || string.IsNullOrEmpty(l.Version) ||
@@ -140,10 +150,11 @@ namespace Ven4Tools.Launcher.Services
                 LatestVersion = l.Version,
                 // Для обратной совместимости DownloadUrl держим GitHub-ссылку (если есть),
                 // иначе CDN-ссылку — фактическую загрузку ведёт цепочка BuildSetupCandidates.
-                DownloadUrl = l.SetupFallback ?? l.SetupUrl,
+                // Сборка для Windows 10 без обновлений GitHub не использует вовсе.
+                DownloadUrl = LauncherEdition.UsesGitHubReleases ? l.SetupFallback ?? l.SetupUrl : l.SetupUrl,
                 SetupCdnUrl = l.SetupUrl,
                 SetupMirrorHostingUrl = l.SetupMirrorHosting,
-                SetupGithubUrl = l.SetupFallback,
+                SetupGithubUrl = LauncherEdition.UsesGitHubReleases ? l.SetupFallback : null,
                 ExpectedSha256 = l.SetupSha256
             }, l.Version);
         }
@@ -158,7 +169,7 @@ namespace Ven4Tools.Launcher.Services
         {
             try
             {
-                using var cdn = new CdnService();
+                using var cdn = new CdnService(manifestUrl: LauncherEdition.LauncherManifestUrl);
                 CdnVersionInfo? cdnInfo = await cdn.GetVersionInfoAsync();
                 var l = cdnInfo?.Launcher;
                 if (l != null &&

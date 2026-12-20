@@ -57,7 +57,9 @@ public partial class MainWindow : Window
         InitializeComponent();
         ApplyTexts();
         InitToolTabs();
+        InitSelfUpdate();
         BuildNav();
+        SetupTaskFilter();
         // Шапка показывает название открытого раздела, как заголовок страницы в клиенте Windows
         Tabs.SelectionChanged += (_, _) =>
         {
@@ -128,6 +130,51 @@ public partial class MainWindow : Window
 
     // ---------- Боковое меню, шапка, «Центр активности» ----------
 
+    private void SetupTaskFilter()
+    {
+        TaskFilter.Watermark = L.IsEnglish ? "Find a task   Ctrl+K" : "Найти задачу   Ctrl+K";
+        TaskEmpty.Text = L.IsEnglish ? "No matches. Esc to reset." : "Ничего не найдено. Esc — сбросить.";
+        string Keywords(TabItem tab) => tab == SystemTab ? "мало места очистка диск компьютер disk space clean computer"
+            : tab == UpdatesTab ? "обновить программы update apps"
+            : tab == AutostartTab ? "тормозит запуск slow startup"
+            : tab == LookTab ? "обои курсоры оформление wallpaper cursor theme"
+            : tab == SettingsTab ? "язык профиль импорт экспорт language profile import export"
+            : tab == SetsTab ? "для дома работа ноутбук родители игры home work laptop games family"
+            : "установить программы поиск install apps search";
+
+        TaskFilter.TextChanged += (_, _) =>
+        {
+            var words = (TaskFilter.Text ?? "").Trim().Trim('\uFEFF').Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            foreach (var (button, tab) in _nav)
+            {
+                string text = tab.Header + " " + Keywords(tab);
+                button.IsVisible = words.All(word => text.Contains(word, StringComparison.OrdinalIgnoreCase));
+            }
+            TaskEmpty.IsVisible = !_nav.Any(x => x.Button.IsVisible);
+        };
+        KeyDown += (_, e) =>
+        {
+            if (e.Key == Avalonia.Input.Key.K && e.KeyModifiers == Avalonia.Input.KeyModifiers.Control)
+            {
+                TaskFilter.Focus();
+                TaskFilter.SelectAll();
+                e.Handled = true;
+            }
+        };
+        TaskFilter.KeyDown += (_, e) =>
+        {
+            if (e.Key == Avalonia.Input.Key.Escape) TaskFilter.Text = "";
+            else if (e.Key == Avalonia.Input.Key.Enter && _nav.FirstOrDefault(x => x.Button.IsVisible).Tab is { } tab)
+            {
+                TaskFilter.Text = "";
+                Tabs.SelectedItem = tab;
+                if (tab == CatalogTab) SearchBox.Focus();
+            }
+            else return;
+            e.Handled = true;
+        };
+    }
+
     private void BuildNav()
     {
         foreach (var (tab, icon) in new (TabItem, Avalonia.Media.Geometry)[]
@@ -158,7 +205,7 @@ public partial class MainWindow : Window
                 }
             };
             var target = tab;
-            button.Click += (_, _) => Tabs.SelectedItem = target;
+            button.Click += (_, _) => { TaskFilter.Text = ""; Tabs.SelectedItem = target; };
             button.Classes.Set("active", ReferenceEquals(tab, Tabs.SelectedItem));
             NavPanel.Children.Add(button);
             _nav.Add((button, tab));
@@ -220,6 +267,8 @@ public partial class MainWindow : Window
             BuildItems();
             await RefreshInstalledAsync();
             UpdateStatus();
+            // Новая версия самой программы — в фоне, каталог уже на экране
+            _ = CheckSelfUpdateAsync(manual: false);
         }
         catch (Exception ex)
         {

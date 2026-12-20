@@ -81,7 +81,12 @@ namespace Ven4Tools.Services
         /// Незавершённая очередь прошлого запуска; null, если её нет, она пуста,
         /// устарела или файл не читается (испорченный файл заодно убирается).
         /// </summary>
-        public Pending? Load(DateTime nowUtc)
+        public Pending? Load(DateTime nowUtc) => ReadPending(nowUtc, remember: true);
+
+        // Перерисовка обзора не должна менять привязку версий уже запущенного задания.
+        public Pending? Peek(DateTime nowUtc) => ReadPending(nowUtc, remember: false);
+
+        private Pending? ReadPending(DateTime nowUtc, bool remember)
         {
             lock (_gate)
             {
@@ -105,8 +110,9 @@ namespace Ven4Tools.Services
                     if (ids.Contains(id, StringComparer.OrdinalIgnoreCase) && CommandLineGuard.ValidateId(version))
                         versions[id] = version;
 
-                _loaded = new Pending(ids, model.InstallDrive, model.StartedUtc) { Versions = versions };
-                return _loaded;
+                var pending = new Pending(ids, model.InstallDrive, model.StartedUtc) { Versions = versions };
+                if (remember) _loaded = pending;
+                return pending;
             }
         }
 

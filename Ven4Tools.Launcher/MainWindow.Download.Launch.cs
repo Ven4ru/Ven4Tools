@@ -78,11 +78,40 @@ namespace Ven4Tools.Launcher
         // Запуск установленного на диске клиента с подключением watchdog-а.
         // Вынесено из BtnLaunchApp_Click, чтобы запускать клиент из нескольких веток
         // (в т.ч. когда список версий недоступен) без дублирования логики.
-        private void LaunchExistingClient(string clientExe)
+        private void QuickPage_Click(object sender, RoutedEventArgs e) =>
+            OpenClientPage((string)((System.Windows.Controls.Button)sender).Tag);
+
+        internal async void OpenClientPage(string page)
+        {
+            if (_isUiTestMode) { AddLog("UI test: " + page); return; }
+            if (!btnLaunchApp.IsEnabled) return;
+            if (page != "start" && !Ven4Tools.Shared.ClientControlChannel.IsPage(page)) return;
+            string exe = Path.Combine(_clientPath, LauncherPaths.ClientExeName);
+            if (!File.Exists(exe)) { ShowWindow(); CheckExistingClient(); return; }
+            using var lease = TryBeginOperation("Открытие клиента", TimeSpan.FromSeconds(15));
+            if (lease == null) return;
+            try
+            {
+                if (page == "start") { LaunchExistingClient(exe); return; }
+                if (FileVersionInfo.GetVersionInfo(exe).FileMajorPart < 8)
+                {
+                    ShowWindow();
+                    AddLog("Для быстрого перехода нужен Ven4Tools 8. Запускаю установленную версию.");
+                    LaunchExistingClient(exe);
+                    return;
+                }
+                if (!await Ven4Tools.Shared.ClientControlChannel.OpenPageAsync(page))
+                    LaunchExistingClient(exe, page);
+            }
+            catch (Exception ex) { AddLog("Не удалось открыть клиент: " + ex.Message); }
+        }
+
+        private void LaunchExistingClient(string clientExe, string? page = null)
         {
             AddLog("🚀 Запуск Ven4Tools...");
 
             var psi = new ProcessStartInfo { FileName = clientExe, UseShellExecute = true };
+            if (page != null) { psi.ArgumentList.Add("--page"); psi.ArgumentList.Add(page); }
             try
             {
                 // Освобождаем объект предыдущего запуска: EnableRaisingEvents + Exited

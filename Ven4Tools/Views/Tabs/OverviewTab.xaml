@@ -10,7 +10,7 @@
             <Setter Property="Background" Value="{DynamicResource CardBackground}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="CornerRadius" Value="14"/>
             <Setter Property="Padding" Value="16"/>
             <Setter Property="Margin" Value="0,0,12,12"/>
         </Style>
@@ -71,7 +71,26 @@
         <Grid Margin="24,24,12,24">
         <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="1100"/></Grid.ColumnDefinitions>
         <StackPanel>
-            <TextBlock Text="Состояние компьютера" Style="{StaticResource PageTitleStyle}"/>
+            <Border CornerRadius="16" Padding="24,16" Margin="0,0,12,12">
+                <Border.Background>
+                    <DynamicResource ResourceKey="AccentSoftBackground"/>
+                </Border.Background>
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="190"/></Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="DeviceLabel" FontSize="12" Foreground="{DynamicResource TextSecondary}" FontWeight="SemiBold"/>
+                        <TextBlock Text="Состояние компьютера" FontSize="26" Foreground="{DynamicResource TextPrimary}" FontWeight="SemiBold" Margin="0,4,0,12"/>
+                        <WrapPanel>
+                            <Button Content="Диагностика ПК" Click="OpenTask" Tag="diagnostics" ToolTip="Открыть диагностику компьютера." Style="{StaticResource OverviewActionPrimary}" Margin="0,0,8,2"/>
+                            <Button x:Name="ReviewButton" Content="Обслуживание" Click="OpenTask" Tag="review" ToolTip="Откроет уведомления, еженедельный отчёт и центр восстановления." Style="{StaticResource OverviewAction}" Margin="0,0,8,2"/>
+                            <Button Content="С чего начать?" Margin="0,0,0,2" Click="OpenTask" Tag="search" ToolTip="Выбрать задачу или набор программ." Style="{StaticResource OverviewAction}"/>
+                        </WrapPanel>
+                    </StackPanel>
+                    <Image Grid.Column="1" Source="/Ven4Tools;component/Resources/Mascots/system.png" Height="112" Stretch="Uniform"/>
+                </Grid>
+            </Border>
+            <Button x:Name="PendingButton" Visibility="Collapsed" Click="OpenTask" Tag="resume" ToolTip="Продолжить, отложить или удалить очередь."
+                    HorizontalAlignment="Left" Style="{StaticResource OverviewAction}" Margin="0,0,0,8"/>
             <TextBlock x:Name="txtOverviewSummary" Text="{Binding Summary}" FontSize="12"
                        Foreground="{DynamicResource TextSecondary}" Margin="0,4,0,16"/>
 
@@ -138,6 +157,7 @@
                             <Button x:Name="btnOverviewDiagnostics" Content="Диагностика"
                                 ToolTip="Откроет диагностику: диски, ошибки системы и состояние обновлений." Style="{StaticResource OverviewQuickAction}"
                                     Command="{Binding OpenDiagnosticsCommand}"/>
+                            <Button Content="Офлайн-флешка" Click="OpenTask" Tag="offline" Style="{StaticResource OverviewQuickAction}" ToolTip="Проверить установщики и собрать переносной набор из кэша."/>
                             <Button x:Name="btnOverviewReinstallKit" Content="Перед переустановкой"
                                 ToolTip="Соберёт на флешку драйверы, профили Wi-Fi и список программ, чтобы вернуть их после переустановки Windows." Style="{StaticResource OverviewQuickAction}"
                                     Command="{Binding OpenReinstallKitCommand}"/>

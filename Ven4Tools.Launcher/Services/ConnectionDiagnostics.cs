@@ -24,7 +24,8 @@ namespace Ven4Tools.Launcher.Services
         CdnDomain,
         CdnDirectIp,
         Mirror,
-        GitHub
+        GitHub,
+        GitVerse
     }
 
     /// <summary>Результат проверки одного источника. null в полях — шаг не выполнялся.</summary>
@@ -81,7 +82,7 @@ namespace Ven4Tools.Launcher.Services
 
     /// <summary>
     /// Л8 «Диагностика соединения» одной кнопкой. Только чтение: по каждому источнику
-    /// загрузки (CDN по домену, CDN по прямому IP, зеркало ven4tools.ru, GitHub) — DNS,
+    /// загрузки (CDN по домену, CDN по прямому IP, зеркало ven4tools.ru, GitHub, GitVerse) — DNS,
     /// TCP, TLS, HTTP с замером скорости (Range-запрос ~1 МБ к реальному файлу релиза),
     /// прокси, сверка часов ПК с заголовком Date. Итог — понятные выводы по-русски
     /// (<see cref="Summarize"/>, чистая функция) и отчёт для буфера обмена без имени ПК,
@@ -127,14 +128,18 @@ namespace Ven4Tools.Launcher.Services
             var c = manifest?.Client;
             var plan = new (DiagSource Source, string Name, string Host, string? BigUrl, string SmallUrl)[]
             {
-                (DiagSource.CdnDomain, "CDN (cdn.ven4tools.ru)", CdnHost, c?.ZipUrl, "https://cdn.ven4tools.ru/version.json"),
-                (DiagSource.CdnDirectIp, $"CDN по прямому IP ({cdnIp})", CdnHost, c?.ZipUrl, "https://cdn.ven4tools.ru/version.json"),
+                (DiagSource.CdnDomain, "CDN (cdn.ven4tools.ru)", CdnHost, c?.ZipUrl, LauncherEdition.ClientManifestUrl),
+                (DiagSource.CdnDirectIp, $"CDN по прямому IP ({cdnIp})", CdnHost, c?.ZipUrl, LauncherEdition.ClientManifestUrl),
                 (DiagSource.Mirror, "Зеркало ven4tools.ru", MirrorHost, c?.ZipMirrorHosting, "https://ven4tools.ru/"),
                 (DiagSource.GitHub, "GitHub", GitHubHost, c?.ZipFallback, "https://github.com/Ven4ru/Ven4Tools/releases"),
+                (DiagSource.GitVerse, "GitVerse", "gitverse.ru",
+                    GitVerseMirror.Artifact(c?.Version, c?.ZipSha256, false, c?.ZipUrl),
+                    GitVerseMirror.ManifestFor(LauncherEdition.ClientManifestUrl)),
             };
 
             foreach (var p in plan)
             {
+                if (p.Source == DiagSource.GitHub && !LauncherEdition.UsesGitHubReleases) continue;
                 ct.ThrowIfCancellationRequested();
                 progress?.Report($"Проверяю: {p.Name}…");
                 var probe = new SourceProbe { Source = p.Source, Name = p.Name, Host = p.Host };
@@ -150,7 +155,9 @@ namespace Ven4Tools.Launcher.Services
         private static async Task ProbeAsync(SourceProbe probe, string cdnIp, string? bigUrl, string smallUrl, CancellationToken ct)
         {
             bool directIp = probe.Source == DiagSource.CdnDirectIp;
-            string url = !string.IsNullOrEmpty(bigUrl) && DownloadValidator.IsAllowedDownloadHost(bigUrl) ? bigUrl : smallUrl;
+            string url = !string.IsNullOrEmpty(bigUrl) &&
+                (probe.Source == DiagSource.GitVerse ? GitVerseMirror.IsArtifact(bigUrl)
+                    : DownloadValidator.IsAllowedDownloadHost(bigUrl)) ? bigUrl : smallUrl;
             probe.Proxied = !directIp && LauncherProxy.IsProxied(new Uri(url));
 
             // DNS (у «прямого IP» — пропускаем: в этом и смысл источника).
@@ -254,7 +261,9 @@ namespace Ven4Tools.Launcher.Services
                 probe.HttpStatus = (int)response.StatusCode;
                 probe.Proxy407 = response.StatusCode == HttpStatusCode.ProxyAuthenticationRequired;
                 if (!response.IsSuccessStatusCode) return;
-                if (speedTest && !DownloadValidator.IsAllowedDownloadHostAfterRedirect(response))
+                if (probe.Source == DiagSource.GitVerse
+                    ? response.RequestMessage?.RequestUri?.AbsoluteUri != url
+                    : speedTest && !DownloadValidator.IsAllowedDownloadHostAfterRedirect(response))
                 {
                     probe.HttpError = "переадресация на недоверенный адрес — замер прерван";
                     return;
@@ -369,10 +378,12 @@ namespace Ven4Tools.Launcher.Services
                     list.Add("DNS не находит cdn.ven4tools.ru — лаунчер подключается к нему по IP-адресу, загрузка работает.");
                 else if (!cdnOk && mirrorOk)
                     list.Add("Провайдер режет CDN, работает зеркало ven4tools.ru — лаунчер переключится на него сам.");
+                else if (!cdnOk && !mirrorOk && Ok(DiagSource.GitVerse))
+                    list.Add("CDN и зеркало ven4tools.ru недоступны. GitVerse отвечает.");
                 else if (!cdnOk && !mirrorOk && githubOk)
                     list.Add("CDN и зеркало ven4tools.ru недоступны, работает только GitHub — загрузка пойдёт с него (может быть медленнее).");
 
-                if (!githubOk && (cdnOk || mirrorOk))
+                if (Get(DiagSource.GitHub) != null && !githubOk && (cdnOk || mirrorOk))
                     list.Add("GitHub недоступен или замедлен — это не мешает: лаунчер качает с CDN и зеркала.");
             }
 

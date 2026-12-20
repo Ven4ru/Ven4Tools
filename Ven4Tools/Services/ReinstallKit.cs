@@ -324,6 +324,29 @@ namespace Ven4Tools.Services
         /// Файл ответа набора. Пути к драйверам и Wi-Fi — относительные: набор работает
         /// с любой буквой диска. Тихий режим выключен: восстановление запускает человек.
         /// </summary>
+        internal static string[] CheckFiles(string folder)
+        {
+            bool Valid(string name)
+            {
+                try
+                {
+                    var path = Path.Combine(folder, name);
+                    long length = new FileInfo(path).Length;
+                    if (length <= 0) return false;
+                    if (name == LauncherFileName)
+                        return length == LauncherScript.Length && File.ReadAllText(path, Encoding.ASCII) == LauncherScript;
+                    if (name != AnswerFileName) return true;
+                    if (length > 1048576) return false;
+                    using var document = JsonDocument.Parse(File.ReadAllBytes(path));
+                    return document.RootElement.ValueKind == JsonValueKind.Object &&
+                        document.RootElement.TryGetProperty("apps", out var apps) && apps.ValueKind == JsonValueKind.Array;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return false; }
+            }
+            return new[] { AnswerFileName, LauncherFileName, Path.Combine(OfflineKitBuilder.ClientFolderName, "Ven4Tools.exe") }
+                .Where(name => !Valid(name)).ToArray();
+        }
+
         public static string BuildAnswerFile(IReadOnlyList<string> appIds, bool drivers, bool wifi) =>
             JsonSerializer.Serialize(
                 new

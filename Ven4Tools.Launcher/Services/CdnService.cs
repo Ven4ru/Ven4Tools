@@ -13,11 +13,11 @@ namespace Ven4Tools.Launcher.Services
 {
     public class CdnService : IDisposable
     {
-        private const string VersionUrl = "https://cdn.ven4tools.ru/version.json";
-        private const string VersionSignatureUrl = "https://cdn.ven4tools.ru/version.json.sig";
+        private readonly string _versionUrl;
+        private readonly string _versionSignatureUrl;
+        private readonly ManifestSequenceGuard _sequenceGuard;
 
-        // Короткий таймаут: если CDN не ответил быстро — молча возвращаем null
-        // и вызывающий код переключается на GitHub.
+        // Короткий таймаут для перехода к следующему источнику.
         private const int TimeoutSeconds = 5;
 
         // Единый HttpClient на весь процесс: пересоздание экземпляра в каждом
@@ -56,13 +56,20 @@ namespace Ven4Tools.Launcher.Services
         // (см. BoundedHttpText), и понять это по журналу было нельзя.
         private readonly Action<string>? _log;
 
-        public CdnService(Action<string>? log = null)
+        /// <param name="log">Куда сообщать причину отказа.</param>
+        /// <param name="manifestUrl">Адрес манифеста; по умолчанию — манифест клиента
+        /// (<see cref="LauncherEdition.ClientManifestUrl"/>). Проверка обновления самого
+        /// лаунчера передаёт <see cref="LauncherEdition.LauncherManifestUrl"/>.</param>
+        public CdnService(Action<string>? log = null, string? manifestUrl = null)
         {
             _log = log;
+            _versionUrl = manifestUrl ?? LauncherEdition.ClientManifestUrl;
+            _versionSignatureUrl = _versionUrl + ".sig";
+            _sequenceGuard = ManifestSequenceGuard.ForManifest(_versionUrl);
         }
 
         /// <summary>
-        /// Запрашивает version.json с CDN. Возвращает null при любой ошибке
+        /// Запрашивает version.json с CDN, затем с GitVerse. Возвращает null при любой ошибке
         /// (CDN недоступен, таймаут, битый JSON) — это сигнал для тихого fallback на GitHub.
         ///
         /// Устойчивость к сбоям DNS: если обычный (DNS) запрос падает
@@ -81,10 +88,35 @@ namespace Ven4Tools.Launcher.Services
         /// </summary>
         public async Task<CdnVersionInfo?> GetVersionInfoAsync(CancellationToken token = default)
         {
+            var primary = await GetCdnInfoAsync(token);
+            if (primary != null || token.IsCancellationRequested) return primary;
+            try
+            {
+                // На зеркале лежат исходные байты version.json и подписи. Используем тот же
+                // счётчик версий и ту же редакцию, что на CDN, без отдельной шкалы доверия.
+                string mirror = GitVerseMirror.ManifestFor(_versionUrl);
+                var (info, _) = await FetchAndVerifyAsync(_httpClient, mirror, mirror + ".sig", _sequenceGuard, token);
+                if (info != null)
+                {
+                    CacheCdnIp(info.CdnIp);
+                    ApplyFlags(info);
+                    LauncherLog.Write("GitVerse: version.json");
+                }
+                return info;
+            }
+            catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException
+                or System.IO.IOException or JsonException or InvalidOperationException)
+            {
+                return null;
+            }
+        }
+
+        private async Task<CdnVersionInfo?> GetCdnInfoAsync(CancellationToken token)
+        {
             // Первая попытка — обычный DNS-путь.
             try
             {
-                var (info, staleReason) = await FetchAndVerifyAsync(_httpClient, token);
+                var (info, staleReason) = await FetchAndVerifyAsync(_httpClient, _versionUrl, _versionSignatureUrl, _sequenceGuard, token);
                 CacheCdnIp(info?.CdnIp);
                 ApplyFlags(info);
                 if (info == null)
@@ -109,7 +141,7 @@ namespace Ven4Tools.Launcher.Services
             }
             catch (Exception ex)
             {
-                // Не ошибка резолвинга DNS — обычный тихий fallback на GitHub.
+                // Не ошибка резолвинга DNS — дальше пробуем GitVerse.
                 if (!IsDnsResolutionFailure(ex))
                 {
                     _log?.Invoke($"{ex.GetType().Name}: {ex.Message}");
@@ -123,7 +155,7 @@ namespace Ven4Tools.Launcher.Services
             {
                 string ip = _lastKnownCdnIp ?? IpPinnedHttpClientFactory.FallbackCdnIp;
                 var pinned = IpPinnedHttpClientFactory.GetOrCreate(ip, TimeSpan.FromSeconds(TimeoutSeconds));
-                var (info, staleReason) = await FetchAndVerifyAsync(pinned, token);
+                var (info, staleReason) = await FetchAndVerifyAsync(pinned, _versionUrl, _versionSignatureUrl, _sequenceGuard, token);
                 CacheCdnIp(info?.CdnIp);
                 ApplyFlags(info);
                 if (info == null)
@@ -146,12 +178,12 @@ namespace Ven4Tools.Launcher.Services
         /// Сетевые ошибки ПРОБРАСЫВАЮТСЯ — вызывающий решает про IP-fallback.
         /// </summary>
         private static async Task<(CdnVersionInfo? Info, string? StaleReason)> FetchAndVerifyAsync(
-            HttpClient client, CancellationToken token)
+            HttpClient client, string url, string signatureUrl, ManifestSequenceGuard guard, CancellationToken token)
         {
-            string json = await BoundedHttpText.GetStringAsync(client, VersionUrl, token);
-            string signature = await BoundedHttpText.GetStringAsync(client, VersionSignatureUrl, token);
-            var info = AcceptFresh(ParseVerified(json, signature), ManifestEdition.ExpectedFor(VersionUrl),
-                ManifestSequenceGuard.Default, out string? staleReason);
+            string json = await BoundedHttpText.GetStringAsync(client, url, token);
+            string signature = await BoundedHttpText.GetStringAsync(client, signatureUrl, token);
+            var info = AcceptFresh(ParseVerified(json, signature), ManifestEdition.ExpectedFor(url),
+                guard, out string? staleReason);
             if (info != null) LauncherProxy.ApplyManifestFlags(info.LauncherFlags);
             return (info, staleReason);
         }

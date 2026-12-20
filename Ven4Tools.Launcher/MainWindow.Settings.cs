@@ -8,6 +8,15 @@ namespace Ven4Tools.Launcher
 {
     public partial class MainWindow
     {
+        private string? _appliedTheme;
+        internal void ApplyLauncherAppearance()
+        {
+            var (theme, _) = Shared.SharedAppearance.Read();
+            if (theme == null || theme == _appliedTheme) return;
+            ThemeService.Apply(theme);
+            _appliedTheme = theme;
+        }
+
         private void LoadSettings()
         {
             try

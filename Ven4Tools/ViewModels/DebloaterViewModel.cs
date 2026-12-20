@@ -347,7 +347,13 @@ namespace Ven4Tools.ViewModels
         /// Возвращает один твик к состоянию до его применения: прежние значения реестра
         /// и режим запуска службы. Остальные твики не затрагиваются.
         /// </summary>
-        private async Task UndoAsync(DebloatItem item)
+        internal IEnumerable<DebloatItem> Restorable()
+        {
+            RefreshUndoFlags();
+            return _allItems.Where(i => i.CanUndo);
+        }
+
+        internal async Task UndoAsync(DebloatItem item)
         {
             // Тот же гейт, что у «Применить»: откат и применение не должны идти внахлёст.
             if (!ApplyEnabled) return;

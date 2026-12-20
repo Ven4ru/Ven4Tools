@@ -59,7 +59,14 @@
         </Grid>
 
         <!-- History list -->
-        <views:FlatItemsControl x:Name="lstHistory" Grid.Row="2" ItemsSource="{Binding FilteredEntries}">
+        <DockPanel Grid.Row="2">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <Button Content="Выбрать неудачные" Click="RetrySelection" DockPanel.Dock="Right" Margin="12,0,0,0"
+                    ToolTip="Отметить неустановленные программы в каталоге без запуска установки."/>
+            <ComboBox ItemsSource="{Binding Sessions}" DisplayMemberPath="Label" SelectedValuePath="Id"
+                      SelectedValue="{Binding SessionFilter, Mode=TwoWay}" Height="34"/>
+        </DockPanel>
+        <views:FlatItemsControl x:Name="lstHistory" ItemsSource="{Binding FilteredEntries}">
             <ItemsControl.Template>
                 <ControlTemplate>
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -124,6 +131,7 @@
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </views:FlatItemsControl>
+        </DockPanel>
 
         <!-- Пустой список: пояснение на месте записей, а не пустое серое поле. -->
         <TextBlock Grid.Row="2" Text="Записей нет. Здесь появятся программы, установленные и обновлённые через Ven4Tools."

@@ -347,10 +347,17 @@
                     </Border>
                 </Grid>
             </TabItem>
-            <TabItem Header="Офлайн и приватность">
+            <TabItem x:Name="OfflinePage" Header="Офлайн и приватность">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="0,12,8,8">
-            <!-- Офлайн режим -->
+                                <GroupBox x:Name="StatisticsPreview" Visibility="Collapsed" Header="Статистика установок" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock x:Name="StatisticsNotice" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,8"/>
+                            <TextBlock Margin="0,0,0,8"><Hyperlink x:Name="ConsentLink" Foreground="{DynamicResource TextPrimary}"><Run x:Name="ConsentLinkText"/></Hyperlink></TextBlock>
+                            <CheckBox x:Name="StatisticsConsent" Foreground="{DynamicResource TextPrimary}"/>
+                        </StackPanel>
+                    </GroupBox>
+                    <!-- Офлайн режим -->
             <GroupBox Header="🔌 Офлайн режим" Margin="0,0,0,12">
                 <StackPanel>
                     <!-- Toggle -->

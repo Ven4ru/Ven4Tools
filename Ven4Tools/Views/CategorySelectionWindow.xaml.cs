@@ -10,6 +10,7 @@ namespace Ven4Tools.Views
     public partial class CategorySelectionWindow : Window
     {
         private string _selected = "";
+        internal string? StartPage => (FirstTask.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Tag as string;
 
         public CategorySelectionWindow()
         {

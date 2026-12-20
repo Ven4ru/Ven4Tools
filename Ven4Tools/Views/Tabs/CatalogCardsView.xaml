@@ -213,6 +213,7 @@
 
             <ListBox x:Name="lstCategoryChips" DockPanel.Dock="Top" Margin="0"
                      ItemsSource="{Binding CategoryChips}"
+                     ToolTip="Популярные — подборка команды Ven4Tools. Категории программ сохранены."
                      SelectedItem="{Binding ActiveCategoryChip, Mode=TwoWay}"
                      ItemContainerStyle="{StaticResource CategoryChip}"
                      AutomationProperties.Name="Категории каталога"
@@ -509,7 +510,7 @@
                             <TextBlock x:Name="txtSelectionBar" DockPanel.Dock="Right" VerticalAlignment="Center"
                                        Text="{Binding SelectedCount, StringFormat='Выбрано приложений: {0}'}"
                                        FontSize="11" Foreground="{DynamicResource TextSecondary}"/>
-                            <TextBlock Text="Ваш набор" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
+                            <TextBlock Text="План установки" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
                         </DockPanel>
 
                         <TextBlock Style="{StaticResource SideHint}" Margin="0,8,0,0"
@@ -534,6 +535,9 @@
                                                         ToolTip="Уберёт программу из набора. В каталоге она останется."
                                                         Command="{Binding DataContext.RemoveFromSelectionCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                         CommandParameter="{Binding}"/>
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding SelectedVersionOption}" Margin="6,0,6,0"
+                                                           FontSize="11" MaxWidth="92" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource TextSecondary}"/>
                                                 <TextBlock DockPanel.Dock="Right" Text="{Binding SetSizeText}" FontSize="11"
                                                            Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center"/>
                                                 <TextBlock Text="{Binding DisplayName}" FontSize="12" VerticalAlignment="Center"

@@ -147,6 +147,7 @@ namespace Ven4Tools.ViewModels
                 if (!SetField(ref _categoryFilter, value)) return;
                 foreach (var chip in CategoryChips) chip.IsActive = chip.Key == value;
                 OnPropertyChanged(nameof(ActiveCategoryChip));
+                ApplySortOrder();
                 AppsView.Refresh();
             }
         }
@@ -182,6 +183,9 @@ namespace Ven4Tools.ViewModels
         {
             var visible = Apps.Where(a => a.MatchesProfile).ToList();
             var wanted = new List<(string? Key, string Label, int Count)> { (null, "Все", visible.Count) };
+            int popular = visible.Count(a => PopularApps.Includes(a.AppId, a.IsUserAdded));
+            if (popular > 0)
+                wanted.Add((PopularApps.Key, LocalizationService.Current == "en" ? "Popular" : "Популярные", popular));
             wanted.AddRange(visible
                 .GroupBy(a => a.CategoryString)
                 .OrderBy(g => g.First().CategorySortOrder)

@@ -70,12 +70,22 @@ namespace Ven4Tools
         public MainWindow()
         {
             InitializeComponent();
+            var reviewTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+            reviewTimer.Tick += async (_, _) => await WeeklyReview.RunAsync(false);
+            Loaded += async (_, _) => { reviewTimer.Start(); await WeeklyReview.RunAsync(false); };
+            Closed += (_, _) => reviewTimer.Stop();
             FitToWorkArea();
             // Три числа, как пишутся версии релизов: «6.5.1», а не «6.5.1.0».
             txtSidebarVersion.Text = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "—";
             MotionService.Enabled = Environment.GetEnvironmentVariable("VEN4TOOLS_REDUCE_MOTION") != "1"
                                     && !ProfileService.Current.ReduceMotion;
             Loaded += (_, _) => MotionService.FadeIn(this);
+            PreviewKeyDown += (_, e) =>
+            {
+                if (e.Key != System.Windows.Input.Key.K || System.Windows.Input.Keyboard.Modifiers != System.Windows.Input.ModifierKeys.Control) return;
+                e.Handled = true;
+                SearchTasks(this, e);
+            };
 
             // Контроллеры создаются до проверки прав: окно уже показано, а XAML-события
             // (drag&drop, кнопки журнала) могут прийти и на пути аварийного перезапуска.
@@ -177,6 +187,18 @@ namespace Ven4Tools
             // ресурса (см. LogEntry.IconBrush). Именованный обработчик: отписываемся
             // в OnClosed, иначе статическое событие удержит окно от сборки мусора.
             ThemeService.ThemeChanged += OnThemeChanged;
+            Activated += (_, _) =>
+            {
+                var (theme, linked) = SharedAppearance.Read();
+                if (!linked || theme == null || ProfileService.Current.Theme == theme) return;
+                if (_systemTab?.DataContext is ViewModels.SystemViewModel vm) vm.ThemeTag = theme;
+                else
+                {
+                    ProfileService.Current.Theme = theme;
+                    ProfileService.Save();
+                    ThemeService.Apply(theme);
+                }
+            };
         }
 
         // Установка приоритетнее скачивания: одновременно они возможны (разные
@@ -513,7 +535,16 @@ namespace Ven4Tools
         {
             SetActiveButton(btnHistoryTab);
             AppLogger.Write("📂 Открыта вкладка: История");
-            if (_historyTab == null) _historyTab = new HistoryTab();
+            if (_historyTab == null)
+            {
+                _historyTab = new HistoryTab();
+                _historyTab.RetryRequested += ids =>
+                {
+                    if (InstallationService.IsBusy) return;
+                    NavigateToCatalog(this, null);
+                    _catalogTab!.ApplyAppSet(ids, Tr("Повторная установка"));
+                };
+            }
             MainFrame.Content = (_historyTab);
             _ = _historyTab.RefreshAsync().ContinueWith(
                 t => AppLogger.Write(t.Exception!, "Ошибка обновления вкладки истории"),
@@ -719,6 +750,8 @@ namespace Ven4Tools
             var win = new CategorySelectionWindow { Owner = this };
             if (win.ShowDialog() != true)
                 _categorySelectionShown = false;
+            else if (win.StartPage is string page && page != "overview")
+                OpenFromOverview(page);
         }
     }
 }

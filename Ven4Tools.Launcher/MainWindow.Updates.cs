@@ -1,4 +1,6 @@
 using System;
+using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -8,6 +10,35 @@ namespace Ven4Tools.Launcher
 {
     public partial class MainWindow
     {
+        private string ContinuationFile => Path.Combine(_dataFolderPath, "update-all.json");
+        private UpdateContinuation? _continuation;
+
+        private async Task ContinueClientUpdateAsync()
+        {
+            var plan = _continuation;
+            _continuation = null;
+            if (plan == null) return;
+            var target = _availableVersions.FirstOrDefault(v => v.IsLatest);
+            var installed = ReadInstalledClientVersion();
+            if (target == null || installed == null ||
+                !plan.Matches(LauncherInstallation.GetCurrentVersion(), target.Version, target.ExpectedSha256, DateTime.UtcNow))
+            {
+                AddLog(Tr("План обновления изменился. Проверьте версии ещё раз."));
+                return;
+            }
+            if (!VersionComparer.IsNewer(target.Version, installed)) return;
+            using var lease = TryBeginOperation("Обновление клиента", TimeSpan.FromMinutes(30));
+            if (lease != null) await DownloadVersionAsync(target, lease.Token);
+        }
+
+        private async void UpdateAll_Click(object sender, RoutedEventArgs e)
+        {
+            if (_isUiTestMode) return;
+            using var lease = TryBeginOperation("Обновить всё", Timeout.InfiniteTimeSpan);
+            if (lease == null) return;
+            await InstallUpdateCoreAsync(true);
+        }
+
         private async Task CheckForUpdatesAsync()
         {
             try
@@ -19,6 +50,7 @@ namespace Ven4Tools.Launcher
                 // клиентских версий (CDN + GitHub-релизы).
                 await LoadVersionsAsync();
 
+                btnUpdateAll.Visibility = Visibility.Collapsed;
                 var updateSvc = new LauncherUpdateService(AddLog, _downloadSource);
                 var updateInfo = await updateSvc.CheckForUpdateAsync();
 
@@ -27,6 +59,8 @@ namespace Ven4Tools.Launcher
                     AddLog($"📢 Найдено обновление лаунчера: {updateInfo.LatestVersion}");
                     AddLog($"📝 {ReleaseNotesText.ForLanguage(updateInfo.ReleaseNotes, LauncherLanguage.Current)}");
                     btnInstallUpdate.Visibility = Visibility.Visible;
+                    if (_clientUpdateAvailable && _availableVersions.Any(v => v.IsLatest && DownloadValidator.IsValidSha256(v.ExpectedSha256)))
+                        btnUpdateAll.Visibility = Visibility.Visible;
                 }
                 else
                 {
@@ -80,11 +114,13 @@ namespace Ven4Tools.Launcher
         /// </summary>
         private void ReportLauncherUpdateResult()
         {
+            var plan = UpdateContinuation.Consume(ContinuationFile);
             var result = LauncherUpdateResult.ReadAndClear();
             if (result is not { } r) return;
 
             if (r.Succeeded)
             {
+                if (plan?.Launcher == r.Version) _continuation = plan;
                 AddLog($"✅ Лаунчер обновлён до версии {r.Version}");
                 return;
             }
@@ -100,8 +136,9 @@ namespace Ven4Tools.Launcher
                 "Обновление лаунчера", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 
-        private async Task InstallUpdateCoreAsync()
+        private async Task InstallUpdateCoreAsync(bool both = false)
         {
+            bool handoff = false;
             try
             {
                 AddLog("📥 Начинаем скачивание обновления лаунчера...");
@@ -121,6 +158,22 @@ namespace Ven4Tools.Launcher
 
                 // Тот же «Ход операции», что у загрузки клиента: раньше обновление лаунчера
                 // шло только строками журнала, и окно полминуты выглядело замершим.
+                if (both)
+                {
+                    var next = _availableVersions.FirstOrDefault(v => v.IsLatest);
+                    var installed = ReadInstalledClientVersion();
+                    if (updateInfo is not { HasUpdate: true, LatestVersion: { } latest } || next == null ||
+                        !DownloadValidator.IsValidSha256(next.ExpectedSha256) || installed == null ||
+                        !VersionComparer.IsNewer(next.Version, installed))
+                    {
+                        AddLog(Tr("План обновления изменился. Проверьте версии ещё раз."));
+                        return;
+                    }
+                    if (MessageBox.Show(this, Tr($"Сначала лаунчер {latest}, после перезапуска клиент {next.Version}. Продолжить?"),
+                        Tr("Обновить всё"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+                    new UpdateContinuation(latest, next.Version, next.ExpectedSha256!, DateTime.UtcNow).Write(ContinuationFile);
+                }
+                btnUpdateAll.Visibility = Visibility.Collapsed;
                 SetOperationStage(1); // Загрузка
                 progressDownload.Value = 0;
                 txtDownloadStatus.Text = "Скачивание обновления лаунчера...";
@@ -142,6 +195,7 @@ namespace Ven4Tools.Launcher
 
                 if (result)
                 {
+                    handoff = true;
                     // Установщик запущен в режиме самообновления: он дождётся завершения
                     // этого процесса, заменит exe и перезапустит лаунчер.
                     progressDownload.Value = 100;
@@ -164,6 +218,7 @@ namespace Ven4Tools.Launcher
             }
             finally
             {
+                if (both && !handoff) UpdateContinuation.Consume(ContinuationFile);
                 if (IsLoaded)
                     btnInstallUpdate.Visibility = Visibility.Visible;
             }

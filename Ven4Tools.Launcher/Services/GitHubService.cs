@@ -73,6 +73,13 @@ namespace Ven4Tools.Launcher.Services
         /// </summary>
         public async Task<(List<GitHubRelease> Releases, string? Error)> GetAllReleasesWithError()
         {
+            // Сборка для Windows 10 без обновлений релизами GitHub не пользуется: там
+            // обычные сборки с CET, которые на её системе не запускаются. Пустой список
+            // уводит автообновление клиента и проверку лаунчера на подписанный манифест
+            // редакции (CdnService), как при недоступном GitHub.
+            if (!LauncherEdition.UsesGitHubReleases)
+                return (new(), "Сборка для Windows 10 без обновлений: релизы GitHub не используются");
+
             // Свежий кэш — отдаём без запроса к API.
             lock (_releasesCacheLock)
             {

@@ -1,5 +1,321 @@
 [
   {
+    "s": "Резервные копии по расписанию с шифрованием и восстановлением файлов.",
+    "t": "Schedule encrypted backups and restore files."
+  },
+  {
+    "s": "Снимки папок и восстановление прошлых версий файлов.",
+    "t": "Take folder snapshots and restore earlier file versions."
+  },
+  {
+    "s": "Двухпанельный файловый менеджер с вкладками и массовым переименованием.",
+    "t": "Manage files in two panels and rename them in batches."
+  },
+  {
+    "s": "Создание, шифрование и распаковка архивов.",
+    "t": "Create, encrypt and extract archives."
+  },
+  {
+    "s": "Карта папок и файлов, занимающих место на диске.",
+    "t": "Explore disk usage on a radial map."
+  },
+  {
+    "s": "Сравнение папок и объединение изменений в текстовых файлах.",
+    "t": "Compare folders and merge text changes."
+  },
+  {
+    "s": "Поиск дубликатов фотографий, музыки и документов.",
+    "t": "Find duplicate photos, music and documents."
+  },
+  {
+    "s": "Преобразование изображений, звука и видео из контекстного меню.",
+    "t": "Convert images, audio and video from the context menu."
+  },
+  {
+    "s": "Библиотека научных статей и PDF с оформлением ссылок и списков литературы.",
+    "t": "Organize research papers, annotate PDFs and generate citations."
+  },
+  {
+    "s": "Интерактивная карта звёздного неба для выбранных места и времени.",
+    "t": "Explore the night sky for a place and time."
+  },
+  {
+    "s": "Карточки для запоминания слов и фактов с интервальными повторениями.",
+    "t": "Study flashcards with spaced repetition."
+  },
+  {
+    "s": "Разделение, объединение и поворот страниц PDF.",
+    "t": "Split, merge and rotate PDF pages."
+  },
+  {
+    "s": "Вёрстка буклетов, книг и журналов для печати.",
+    "t": "Design booklets, books and magazines for print."
+  },
+  {
+    "s": "Редактор LaTeX для научных текстов и формул.",
+    "t": "Edit LaTeX papers and mathematical formulas."
+  },
+  {
+    "s": "Поиск перевода по подключённым словарям.",
+    "t": "Look up words in your dictionaries."
+  },
+  {
+    "s": "Древовидные заметки с таблицами и фрагментами кода.",
+    "t": "Organize notes, tables and code in a tree."
+  },
+  {
+    "s": "Визуальный редактор Markdown с предпросмотром форматирования.",
+    "t": "Write Markdown with inline formatting."
+  },
+  {
+    "s": "Редактор Markdown для длинных текстов и работы с источниками.",
+    "t": "Write long documents in Markdown and manage citations."
+  },
+  {
+    "s": "Управление фотоархивом, метки и поиск похожих снимков.",
+    "t": "Manage photo collections, add tags and find similar images."
+  },
+  {
+    "s": "Обработка RAW-фотографий без изменения оригиналов.",
+    "t": "Develop RAW photos without changing the originals."
+  },
+  {
+    "s": "Простой графический редактор со слоями и эффектами.",
+    "t": "Edit pictures using layers and effects."
+  },
+  {
+    "s": "Просмотр изображений и слайд-шоу.",
+    "t": "Browse images and run slideshows."
+  },
+  {
+    "s": "Просмотр и сравнение снимков в нескольких окнах.",
+    "t": "View and compare photos in synchronized windows."
+  },
+  {
+    "s": "Сборка панорам из нескольких фотографий.",
+    "t": "Stitch multiple photographs into panoramas."
+  },
+  {
+    "s": "Рисование покадровой двумерной анимации.",
+    "t": "Draw frame-by-frame 2D animation."
+  },
+  {
+    "s": "Цифровая живопись с кистями и поддержкой графических планшетов.",
+    "t": "Paint with digital brushes and a drawing tablet."
+  },
+  {
+    "s": "Снимки экрана с выделением областей и пояснениями.",
+    "t": "Capture and annotate screenshots."
+  },
+  {
+    "s": "Монтаж видео с дорожками, переходами и фильтрами.",
+    "t": "Edit video with tracks, transitions and filters."
+  },
+  {
+    "s": "Создание, перевод и синхронизация субтитров.",
+    "t": "Create, translate and synchronize subtitles."
+  },
+  {
+    "s": "Сборка MKV из видеодорожек, звука и субтитров.",
+    "t": "Combine video, audio and subtitles in MKV files."
+  },
+  {
+    "s": "Автоматическая разметка музыкальной коллекции по базе MusicBrainz.",
+    "t": "Tag a music library using MusicBrainz."
+  },
+  {
+    "s": "Запись и редактирование многодорожечного звука.",
+    "t": "Record and edit multitrack audio."
+  },
+  {
+    "s": "Создание музыки с синтезаторами, сэмплами и секвенсором.",
+    "t": "Compose music with synthesizers, samples and a sequencer."
+  },
+  {
+    "s": "Набор, воспроизведение и печать нотных партитур.",
+    "t": "Write, play and print music scores."
+  },
+  {
+    "s": "Массовое редактирование тегов и обложек аудиофайлов.",
+    "t": "Edit metadata and cover art in batches."
+  },
+  {
+    "s": "Обрезка и перекодирование видео с простыми фильтрами.",
+    "t": "Trim and transcode video with simple filters."
+  },
+  {
+    "s": "Видеомонтаж с титрами и переходами.",
+    "t": "Edit videos with titles and transitions."
+  },
+  {
+    "s": "Схемы электроники и проектирование печатных плат.",
+    "t": "Draw circuit diagrams and design printed circuit boards."
+  },
+  {
+    "s": "Черчение плоских деталей и планов в формате DXF.",
+    "t": "Draft 2D parts and plans in DXF."
+  },
+  {
+    "s": "Параметрическое моделирование трёхмерных объектов с помощью кода.",
+    "t": "Create parametric 3D models with code."
+  },
+  {
+    "s": "Подготовка моделей и настроек печати для 3D-принтеров.",
+    "t": "Slice models and set up 3D print jobs."
+  },
+  {
+    "s": "Подготовка трёхмерных моделей к печати по профилям принтеров.",
+    "t": "Prepare 3D models for printing using printer profiles."
+  },
+  {
+    "s": "Проверка, очистка и упрощение полигональных сеток.",
+    "t": "Inspect, clean and simplify 3D meshes."
+  },
+  {
+    "s": "Разработка двумерных и трёхмерных игр.",
+    "t": "Build 2D and 3D games."
+  },
+  {
+    "s": "Численные вычисления, матрицы и построение графиков.",
+    "t": "Perform numerical computations and plot data."
+  },
+  {
+    "s": "Связь компьютера с телефоном для передачи файлов и работы с буфером обмена.",
+    "t": "Pair a phone and PC to share files and clipboard content."
+  },
+  {
+    "s": "Сведения о процессоре, материнской плате и оперативной памяти.",
+    "t": "Inspect the CPU, motherboard and memory."
+  },
+  {
+    "s": "Настройка подсветки совместимых устройств.",
+    "t": "Customize lighting on compatible devices."
+  },
+  {
+    "s": "Наблюдение за температурой и нагрузкой компонентов ПК.",
+    "t": "Monitor hardware temperatures and load."
+  },
+  {
+    "s": "Регулировка яркости совместимых внешних мониторов.",
+    "t": "Adjust brightness on compatible monitors."
+  },
+  {
+    "s": "Быстрый запуск приложений и поиск файлов с клавиатуры.",
+    "t": "Launch apps and find files from the keyboard."
+  },
+  {
+    "s": "История буфера обмена с повторной вставкой фрагментов.",
+    "t": "Reuse items from the clipboard history."
+  },
+  {
+    "s": "Управление буфером обмена с вкладками и поиском.",
+    "t": "Manage clipboard entries with tabs and search."
+  },
+  {
+    "s": "Подстановка длинных текстов по коротким сокращениям.",
+    "t": "Expand abbreviations into text snippets."
+  },
+  {
+    "s": "Пакетное удаление программ и поиск оставшихся файлов.",
+    "t": "Uninstall applications in batches and find leftover files."
+  },
+  {
+    "s": "Одна мышь и клавиатура для нескольких компьютеров в сети.",
+    "t": "Share a keyboard and mouse across networked computers."
+  },
+  {
+    "s": "Текстовый редактор с подсветкой кода и разделением окна.",
+    "t": "Edit code in split views with syntax highlighting."
+  },
+  {
+    "s": "Лёгкая среда программирования со сборкой проектов.",
+    "t": "Write and build projects in a lightweight IDE."
+  },
+  {
+    "s": "Расширяемый текстовый редактор с управлением с клавиатуры.",
+    "t": "Edit text with keyboard commands and plugins."
+  },
+  {
+    "s": "Редактор кода на базе открытых исходников VS Code.",
+    "t": "Edit code in a community build of the VS Code sources."
+  },
+  {
+    "s": "Создание и редактирование баз данных SQLite.",
+    "t": "Create and edit SQLite databases."
+  },
+  {
+    "s": "Просмотр таблиц SQLite и выполнение SQL-запросов.",
+    "t": "Browse SQLite tables and run SQL queries."
+  },
+  {
+    "s": "Работа с ветками, историей и слияниями Git в графическом интерфейсе.",
+    "t": "Manage Git branches, history and merges in a graphical interface."
+  },
+  {
+    "s": "Графическое управление контейнерами и образами.",
+    "t": "Manage containers and images from a desktop interface."
+  },
+  {
+    "s": "Создание и запуск коллекций запросов к API.",
+    "t": "Build and run API request collections."
+  },
+  {
+    "s": "Просмотр баз данных и редактирование таблиц через SQL.",
+    "t": "Explore databases and edit tables with SQL."
+  },
+  {
+    "s": "Среда разработки приложений на C++ и Qt.",
+    "t": "Develop applications with C++ and Qt."
+  },
+  {
+    "s": "Научный калькулятор с формулами, графиками и переводом единиц.",
+    "t": "Scientific calculator with formulas, graphs and unit conversion."
+  },
+  {
+    "s": "Редактор электронных схем и печатных плат.",
+    "t": "Electronic schematic and PCB design editor."
+  },
+  {
+    "s": "Графический клиент Git для просмотра веток, истории и изменений.",
+    "t": "Graphical Git client for reviewing branches, history and changes."
+  },
+  {
+    "s": "Для улучшения каталога и раздела «Популярные» отправляются код программы после успешной установки и версия согласия. Сервер видит IP. Без аккаунта и ID устройства. Для отзыва снимите флажок. Передача прекратится, все функции останутся доступны.",
+    "t": "To improve the catalog and Popular rankings we send the catalog code after a successful install and the consent version. The server sees your IP. No account or device ID. Uncheck anytime to stop sharing. All features remain available."
+  },
+  {
+    "s": "Прочитать отдельное согласие",
+    "t": "Read the separate consent"
+  },
+  {
+    "s": "Согласен передавать статистику установок на ven4tools.ru",
+    "t": "Share installation statistics with ven4tools.ru"
+  },
+  {
+    "s": "Не удалось сохранить выбор.",
+    "t": "Could not save your choice."
+  },
+  {
+    "s": "Популярные",
+    "t": "Popular"
+  },
+  {
+    "s": "Популярные — подборка команды Ven4Tools. Категории программ сохранены.",
+    "t": "Popular is a selection by the Ven4Tools team. Apps remain in their original categories."
+  },
+  {
+    "s": "Статистика установок",
+    "t": "Installation statistics"
+  },
+  {
+    "s": "Не удалось проверить компоненты",
+    "t": "Could not check components"
+  },
+  {
+    "s": "CDN и зеркало ven4tools.ru недоступны. GitVerse отвечает.",
+    "t": "The CDN and the ven4tools.ru mirror are unavailable. GitVerse is responding."
+  },
+  {
     "s": "\n\nOneDrive будет удалён: синхронизация остановится, файлы в облаке и папка OneDrive на диске останутся.",
     "t": "\n\nOneDrive will be removed: syncing will stop; files in the cloud and the OneDrive folder on disk will stay."
   },
@@ -9768,8 +10084,8 @@
     "t": "No problems found"
   },
   {
-    "s": "Пробует источники по порядку — CDN, CDN по прямому адресу, зеркало ven4tools.ru, GitHub — и при сбое переходит к следующему.",
-    "t": "Tries the sources in order — CDN, CDN by direct address, the ven4tools.ru mirror, GitHub — and moves on to the next one on failure."
+    "s": "Пробует источники по порядку — CDN, CDN по прямому адресу, зеркало ven4tools.ru, GitHub, GitVerse — и при сбое переходит к следующему.",
+    "t": "Tries the sources in order — CDN, CDN by direct address, the ven4tools.ru mirror, GitHub, GitVerse — and moves on to the next one on failure."
   },
   {
     "s": "Провайдер режет CDN, работает зеркало ven4tools.ru — лаунчер переключится на него сам.",
@@ -18146,5 +18462,1069 @@
   {
     "s": "\uD83E\uDE7A Проверка: {0}",
     "t": "\uD83E\uDE7A Check: {0}"
+  },
+  {
+    "s": "Найти действие    Ctrl + K",
+    "t": "Find an action    Ctrl + K"
+  },
+  {
+    "s": "Поиск по задачам и разделам.",
+    "t": "Search tasks and sections."
+  },
+  {
+    "s": "Найти действие",
+    "t": "Find an action"
+  },
+  {
+    "s": "Что хотите сделать?",
+    "t": "What would you like to do?"
+  },
+  {
+    "s": "Ничего не найдено. Попробуйте «диск» или «программы».",
+    "t": "Nothing found. Try “disk” or “apps”."
+  },
+  {
+    "s": "↑ ↓   Выбор       Enter   Открыть       Esc   Закрыть",
+    "t": "↑ ↓   Select       Enter   Open       Esc   Close"
+  },
+  {
+    "s": "Установить программы",
+    "t": "Install apps"
+  },
+  {
+    "s": "Каталог, категории, наборы и избранное",
+    "t": "Catalog, categories, sets and favorites"
+  },
+  {
+    "s": "Проверить компьютер",
+    "t": "Check this PC"
+  },
+  {
+    "s": "Тормозит компьютер, ошибки, диски и батарея",
+    "t": "Slow computer, errors, drives and battery"
+  },
+  {
+    "s": "Освободить место на диске",
+    "t": "Free up disk space"
+  },
+  {
+    "s": "Мало места, очистка файлов, кто держит файл",
+    "t": "Low disk space, file cleanup, locked files"
+  },
+  {
+    "s": "Подготовиться к переустановке Windows",
+    "t": "Prepare to reinstall Windows"
+  },
+  {
+    "s": "Перенос программ, драйверов и сетей на флешку",
+    "t": "Transfer apps, drivers and networks to a USB drive"
+  },
+  {
+    "s": "Обновить программы",
+    "t": "Update apps"
+  },
+  {
+    "s": "Доступные обновления установленных приложений",
+    "t": "Available updates for installed apps"
+  },
+  {
+    "s": "Убрать рекламу и лишние приложения",
+    "t": "Remove ads and unwanted apps"
+  },
+  {
+    "s": "Реклама, рекомендации Windows, ИИ и восстановление",
+    "t": "Ads, Windows recommendations, AI and recovery"
+  },
+  {
+    "s": "Настроить автозагрузку",
+    "t": "Manage startup apps"
+  },
+  {
+    "s": "Медленный запуск компьютера",
+    "t": "Slow computer startup"
+  },
+  {
+    "s": "Изменить оформление",
+    "t": "Change appearance"
+  },
+  {
+    "s": "Персонализация Windows, Пуск и возврат настроек",
+    "t": "Windows personalization, Start menu and restoring settings"
+  },
+  {
+    "s": "Проверить сеть",
+    "t": "Check network"
+  },
+  {
+    "s": "Интернет, Wi-Fi и соединение",
+    "t": "Internet, Wi-Fi and connectivity"
+  },
+  {
+    "s": "Обновить Windows",
+    "t": "Update Windows"
+  },
+  {
+    "s": "Центр обновления и восстановление системы",
+    "t": "Windows Update and system recovery"
+  },
+  {
+    "s": "История установки",
+    "t": "Installation history"
+  },
+  {
+    "s": "Повторить установку программы",
+    "t": "Reinstall an app"
+  },
+  {
+    "s": "Открыть настройки",
+    "t": "Open settings"
+  },
+  {
+    "s": "Параметры Ven4Tools",
+    "t": "Ven4Tools preferences"
+  },
+  {
+    "s": "Диагностика ПК",
+    "t": "PC diagnostics"
+  },
+  {
+    "s": "Открыть диагностику компьютера.",
+    "t": "Open computer diagnostics."
+  },
+  {
+    "s": "С чего начать?",
+    "t": "Where do I start?"
+  },
+  {
+    "s": "Выбрать задачу или набор программ.",
+    "t": "Choose a task or app set."
+  },
+  {
+    "s": "Продолжить, отложить или удалить очередь.",
+    "t": "Resume, postpone or discard the queue."
+  },
+  {
+    "s": "В прошлый раз установка набора не была завершена.\n\nОсталось установить: {0} ({1}).\n\nДа — продолжить. Нет — удалить очередь. Отмена — отложить.",
+    "t": "Your previous installation did not finish.\n\nApps remaining: {0} ({1}).\n\nYes — resume. No — discard the queue. Cancel — postpone."
+  },
+  {
+    "s": "Продолжить установку  ·  Осталось программ: {0}",
+    "t": "Resume installation  ·  Apps remaining: {0}"
+  },
+  {
+    "s": "Открытие клиента",
+    "t": "Opening the client"
+  },
+  {
+    "s": "Для быстрого перехода нужен Ven4Tools 8. Запускаю установленную версию.",
+    "t": "Quick navigation requires Ven4Tools 8. Starting the installed version."
+  },
+  {
+    "s": "Очистка диска",
+    "t": "Disk cleanup"
+  },
+  {
+    "s": "Запустить без обновления",
+    "t": "Launch without updating"
+  },
+  {
+    "s": "Открыть текущую версию клиента.",
+    "t": "Open the current client version."
+  },
+  {
+    "s": "Открыть раздел клиента: каталог.",
+    "t": "Open client section: catalog."
+  },
+  {
+    "s": "Открыть раздел клиента: диагностика.",
+    "t": "Open client section: diagnostics."
+  },
+  {
+    "s": "Открыть раздел клиента: очистка диска.",
+    "t": "Open client section: disk cleanup."
+  },
+  {
+    "s": "Открыть раздел клиента: обновления программ.",
+    "t": "Open client section: app updates."
+  },
+  {
+    "s": "Не удалось открыть клиент: {0}",
+    "t": "Could not open the client: {0}"
+  },
+  {
+    "s": "Повторная установка",
+    "t": "Reinstall"
+  },
+  {
+    "s": "Для ноутбука",
+    "t": "Laptop"
+  },
+  {
+    "s": "Браузер, офис, архиватор, PDF и видеоплеер.",
+    "t": "Browser, office suite, archiver, PDF reader and video player."
+  },
+  {
+    "s": "Для родителей",
+    "t": "For parents"
+  },
+  {
+    "s": "Браузер, мессенджер, видеосвязь и чтение документов.",
+    "t": "Browser, messenger, video calls and document reader."
+  },
+  {
+    "s": "Новая установка заменит отложенную очередь. Продолжить?",
+    "t": "A new installation will replace the deferred queue. Continue?"
+  },
+  {
+    "s": "Все сеансы",
+    "t": "All sessions"
+  },
+  {
+    "s": "План установки",
+    "t": "Installation plan"
+  },
+  {
+    "s": "Выбрать неудачные",
+    "t": "Select failed apps"
+  },
+  {
+    "s": "Отметить неустановленные программы в каталоге без запуска установки.",
+    "t": "Select failed apps in the catalog without starting installation."
+  },
+  {
+    "s": "Нет неудачных установок из каталога в текущем списке.",
+    "t": "There are no failed catalog installations in the current list."
+  },
+  {
+    "s": "Размер части выбранных файлов неизвестен.",
+    "t": "The size of some selected files is unknown."
+  },
+  {
+    "s": "Выбрано до {0}.",
+    "t": "Up to {0} selected."
+  },
+  {
+    "s": "Можно освободить до {0}. После очистки будет свободно до {1}.",
+    "t": "Free up to {0}. Available space after cleanup: up to {1}."
+  },
+  {
+    "s": "Windows 10 давно не обновлялась",
+    "t": "Windows 10 has not been updated for a long time"
+  },
+  {
+    "s": "Windows 10 давно не обновлялась — Ven4Tools Launcher",
+    "t": "Windows 10 has not been updated for a long time — Ven4Tools Launcher"
+  },
+  {
+    "s": "Windows не трогаем: Ven4Tools поставит версию без защиты CET, которая работает на этой сборке Windows.",
+    "t": "Windows is left as is: Ven4Tools installs an edition without CET protection that works on this Windows build."
+  },
+  {
+    "s": "[Обновление Windows] Перезагрузка не запустилась: {0}",
+    "t": "[Windows update] Restart did not start: {0}"
+  },
+  {
+    "s": "{0} из {1} МБ",
+    "t": "{0} of {1} MB"
+  },
+  {
+    "s": "ВЕРСИЯ ДЛЯ WINDOWS 10",
+    "t": "EDITION FOR WINDOWS 10"
+  },
+  {
+    "s": "Ваша Windows 10 (сборка {0}.{1}) давно не получала обновлений. Обычная версия Ven4Tools на ней не запускается: в старых сборках Windows есть ошибка, из-за которой падают современные программы на .NET. Её исправляют обновления Windows.",
+    "t": "Your Windows 10 (build {0}.{1}) has not received updates for a long time. The regular edition of Ven4Tools does not start on it: old Windows builds have a bug that crashes modern .NET apps. Windows updates fix it."
+  },
+  {
+    "s": "Если не обновлять, Ven4Tools поставит версию, которая работает на этой Windows. Обновить Windows можно и позже — тогда при следующей проверке Ven4Tools сам перейдёт на обычную версию.",
+    "t": "If you skip the update, Ven4Tools installs an edition that works on this Windows. You can update Windows later — Ven4Tools will then switch to the regular edition on its next check."
+  },
+  {
+    "s": "Закрыть окно и поставить версию Ven4Tools для этой Windows, не дожидаясь отсчёта.",
+    "t": "Close the window and install the Ven4Tools edition for this Windows without waiting for the countdown."
+  },
+  {
+    "s": "Не обновлять — поставить версию для этой Windows",
+    "t": "Don't update — install the edition for this Windows"
+  },
+  {
+    "s": "Не удалось получить информацию об обновлении лаунчера (манифест CDN недоступен).",
+    "t": "Could not get launcher update information (the CDN manifest is unavailable)."
+  },
+  {
+    "s": "Ничего страшного: Ven4Tools поставит версию, которая работает на этой Windows. Продолжение — через 10 секунд.",
+    "t": "No problem: Ven4Tools will install an edition that works on this Windows. Continuing in 10 seconds."
+  },
+  {
+    "s": "Обновить Windows (рекомендуем)",
+    "t": "Update Windows (recommended)"
+  },
+  {
+    "s": "Обновить Windows не получилось",
+    "t": "Windows could not be updated"
+  },
+  {
+    "s": "Обновление Windows",
+    "t": "Windows update"
+  },
+  {
+    "s": "Обновление установлено",
+    "t": "Update installed"
+  },
+  {
+    "s": "Обычно 15–40 минут. Подтвердите запрос прав администратора. Компьютером можно пользоваться.",
+    "t": "Usually 15–40 minutes. Confirm the administrator prompt. You can keep using the computer."
+  },
+  {
+    "s": "Осталось перезагрузить компьютер",
+    "t": "Now restart the computer"
+  },
+  {
+    "s": "Перезагрузить компьютер самостоятельно позже. Пока будет установлена версия Ven4Tools для этой Windows.",
+    "t": "Restart the computer yourself later. For now the Ven4Tools edition for this Windows will be installed."
+  },
+  {
+    "s": "Перезагрузить позже",
+    "t": "Restart later"
+  },
+  {
+    "s": "Понимаю: Windows установит обновление и компьютер нужно будет перезагрузить",
+    "t": "I understand: Windows will install the update and the computer will need to restart"
+  },
+  {
+    "s": "После перезагрузки Windows несколько минут настраивает обновление, затем Ven4Tools Launcher откроется сам и поставит обычную версию Ven4Tools. Если перезагрузить позже, сейчас будет установлена версия для этой Windows, а после перезагрузки лаунчер заменит её обычной.",
+    "t": "After the restart Windows spends a few minutes configuring the update, then Ven4Tools Launcher opens by itself and installs the regular edition of Ven4Tools. If you restart later, the edition for this Windows is installed now, and after the restart the launcher replaces it with the regular one."
+  },
+  {
+    "s": "Причина: {0}.",
+    "t": "Reason: {0}."
+  },
+  {
+    "s": "Сборка для Windows 10 без обновлений: релизы GitHub не используются",
+    "t": "Edition for Windows 10 without updates: GitHub releases are not used"
+  },
+  {
+    "s": "Скачать с сервера Microsoft и установить накопительное обновление Windows, затем перезагрузить компьютер. Доступно после отметки выше.",
+    "t": "Download the Windows cumulative update from the Microsoft server and install it, then restart the computer. Available after ticking the box above."
+  },
+  {
+    "s": "Скачивание обновления {0} с сервера Microsoft...",
+    "t": "Downloading update {0} from the Microsoft server..."
+  },
+  {
+    "s": "Сохраните открытые документы: компьютер сразу перезагрузится. После перезагрузки лаунчер откроется сам.",
+    "t": "Save your open documents: the computer restarts right away. After the restart the launcher opens by itself."
+  },
+  {
+    "s": "Установка клиента",
+    "t": "Client installation"
+  },
+  {
+    "s": "Установка обновления Windows...",
+    "t": "Installing the Windows update..."
+  },
+  {
+    "s": "ЧТО БУДЕТ, ЕСЛИ ОБНОВИТЬ",
+    "t": "WHAT HAPPENS IF YOU UPDATE"
+  },
+  {
+    "s": "Этот архив — Ven4Tools для обновлённой Windows: на Windows 10 без обновлений он не запустится. Скачайте архив версии для Windows 10 без обновлений (в имени файла «win10legacy»).",
+    "t": "This archive is Ven4Tools for updated Windows: it will not start on Windows 10 without updates. Download the archive of the edition for Windows 10 without updates (“win10legacy” in the file name)."
+  },
+  {
+    "s": "для сборки Windows {0} готового пакета нет — нужен Центр обновления Windows",
+    "t": "there is no ready package for Windows build {0} — use Windows Update"
+  },
+  {
+    "s": "на диске {0} свободно {1} ГБ, нужно не меньше {2} ГБ",
+    "t": "drive {0} has {1} GB free, at least {2} GB is needed"
+  },
+  {
+    "s": "не удалось запустить установщик обновлений Windows (wusa.exe)",
+    "t": "could not start the Windows update installer (wusa.exe)"
+  },
+  {
+    "s": "обновление не подходит к этой Windows",
+    "t": "the update does not apply to this Windows"
+  },
+  {
+    "s": "обновление отменено",
+    "t": "the update was cancelled"
+  },
+  {
+    "s": "обновление подготовлено только для 64-разрядной Windows",
+    "t": "the update is prepared only for 64-bit Windows"
+  },
+  {
+    "s": "обновление уже установлено, нужна перезагрузка",
+    "t": "the update is already installed, a restart is needed"
+  },
+  {
+    "s": "обновление установлено, нужна перезагрузка",
+    "t": "the update is installed, a restart is needed"
+  },
+  {
+    "s": "пакет больше ожидаемого — загрузка остановлена",
+    "t": "the package is larger than expected — download stopped"
+  },
+  {
+    "s": "пакет обновления изменился после проверки — установка отменена",
+    "t": "the update package changed after verification — installation cancelled"
+  },
+  {
+    "s": "права администратора не выданы — обновление Windows не установлено",
+    "t": "administrator rights were not granted — the Windows update was not installed"
+  },
+  {
+    "s": "сборка для Windows 10 без обновлений",
+    "t": "edition for Windows 10 without updates"
+  },
+  {
+    "s": "сборка для Windows 10 без обновлений на GitHub не публикуется",
+    "t": "the edition for Windows 10 without updates is not published on GitHub"
+  },
+  {
+    "s": "сервер обновлений перенаправил загрузку на неизвестный адрес",
+    "t": "the update server redirected the download to an unknown address"
+  },
+  {
+    "s": "скачанный пакет не совпал с ожидаемым (SHA256) — файл удалён",
+    "t": "the downloaded package did not match the expected one (SHA256) — the file was deleted"
+  },
+  {
+    "s": "служба «Центр обновления Windows» отключена",
+    "t": "the Windows Update service is disabled"
+  },
+  {
+    "s": "у пакета нет действительной подписи Microsoft ({0})",
+    "t": "the package has no valid Microsoft signature ({0})"
+  },
+  {
+    "s": "установка обновления отменена",
+    "t": "the update installation was cancelled"
+  },
+  {
+    "s": "установщик обновлений Windows завершился с кодом 0x{0}",
+    "t": "the Windows update installer exited with code 0x{0}"
+  },
+  {
+    "s": "• Ven4Tools скачает одно накопительное обновление Microsoft {0} — {1} МБ, прямо с сервера Microsoft; файл проверяется по контрольной сумме и подписи Microsoft. Оно заодно закрывает уязвимости Windows.\n• Скачивание — от нескольких минут до часа (зависит от интернета), установка — обычно 15–40 минут. Компьютером в это время можно пользоваться.\n• Windows попросит права администратора. На диске C: нужно около 10 ГБ свободного места.\n• Потом нужна перезагрузка: Windows несколько минут настраивает обновление, сборка станет {2}. После перезагрузки Ven4Tools Launcher откроется сам и поставит обычную версию Ven4Tools.",
+    "t": "• Ven4Tools downloads one Microsoft cumulative update, {0} — {1} MB, directly from the Microsoft server; the file is checked against its checksum and Microsoft signature. It also fixes Windows vulnerabilities.\n• Downloading takes from a few minutes to an hour (depends on your internet), installing usually takes 15–40 minutes. You can keep using the computer meanwhile.\n• Windows will ask for administrator rights. Drive C: needs about 10 GB of free space.\n• Then a restart is needed: Windows spends a few minutes configuring the update, and the build becomes {2}. After the restart Ven4Tools Launcher opens by itself and installs the regular edition of Ven4Tools."
+  },
+  {
+    "s": "ℹ️ Windows 10 без обновлений (сборка {0}.{1}) — Ven4Tools будет в версии для этой Windows",
+    "t": "ℹ️ Windows 10 without updates (build {0}.{1}) — Ven4Tools will use the edition for this Windows"
+  },
+  {
+    "s": "ℹ️ Обновление Windows пропущено — ставлю Ven4Tools для этой Windows",
+    "t": "ℹ️ Windows update skipped — installing Ven4Tools for this Windows"
+  },
+  {
+    "s": "ℹ️ Обновление Windows установлено и ждёт перезагрузки — после неё Ven4Tools перейдёт на обычную версию",
+    "t": "ℹ️ The Windows update is installed and waits for a restart — after it Ven4Tools switches to the regular edition"
+  },
+  {
+    "s": "⚠️ Манифест CDN недоступен — список версий клиента не получен",
+    "t": "⚠️ The CDN manifest is unavailable — the client version list was not received"
+  },
+  {
+    "s": "⚠️ Обновить Windows не получилось: {0} — ставлю Ven4Tools для этой Windows",
+    "t": "⚠️ Windows could not be updated: {0} — installing Ven4Tools for this Windows"
+  },
+  {
+    "s": "⚠️ Обновление Windows не применилось (сборка {0}.{1}) — ставлю Ven4Tools для этой Windows",
+    "t": "⚠️ The Windows update was not applied (build {0}.{1}) — installing Ven4Tools for this Windows"
+  },
+  {
+    "s": "✅ Windows обновлена (сборка {0}.{1}) — ставлю обычную версию Ven4Tools",
+    "t": "✅ Windows is updated (build {0}.{1}) — installing the regular edition of Ven4Tools"
+  },
+  {
+    "s": "✅ Обновление Windows установлено, перезагрузка позже — пока ставлю Ven4Tools для этой Windows",
+    "t": "✅ Windows update installed, restart later — installing Ven4Tools for this Windows for now"
+  },
+  {
+    "s": "❌ Нет доступных версий — установите клиент кнопкой, когда появится интернет",
+    "t": "❌ No versions available — install the client with the button once you are online"
+  },
+  {
+    "s": "Обслуживание компьютера",
+    "t": "PC maintenance"
+  },
+  {
+    "s": "Отметит уведомления прочитанными, сохранив сам отчёт.",
+    "t": "Mark notifications as read and keep the report."
+  },
+  {
+    "s": "Прочитать все",
+    "t": "Mark all as read"
+  },
+  {
+    "s": "Уведомления",
+    "t": "Notifications"
+  },
+  {
+    "s": "Откроет очередь прерванной установки.",
+    "t": "Open the interrupted installation queue."
+  },
+  {
+    "s": "Покажет программы, для которых есть обновления.",
+    "t": "Show apps with available updates."
+  },
+  {
+    "s": "Откроет Центр обновления Windows.",
+    "t": "Open Windows Update."
+  },
+  {
+    "s": "Покажет историю установок и ошибок.",
+    "t": "Show installations and errors."
+  },
+  {
+    "s": "Еженедельный отчёт",
+    "t": "Weekly report"
+  },
+  {
+    "s": "Проверяем свободное место, очередь и ошибки установки за неделю. Если программа закрыта, отчёт появится при следующем запуске. Ничего не удаляем и не устанавливаем.",
+    "t": "Checks free space, queued apps and installation failures over the past week. If the app is closed, the report runs at next launch. No files are deleted and no apps are installed."
+  },
+  {
+    "s": "День недели",
+    "t": "Day of the week"
+  },
+  {
+    "s": "Время",
+    "t": "Time"
+  },
+  {
+    "s": "Сохранит выбранные день и время проверки.",
+    "t": "Save the selected day and time."
+  },
+  {
+    "s": "Создаст локальный отчёт без изменений в системе.",
+    "t": "Create a local report without changing the system."
+  },
+  {
+    "s": "Проверить сейчас",
+    "t": "Check now"
+  },
+  {
+    "s": "Откроет анализ занятого места на диске.",
+    "t": "Open disk usage analysis."
+  },
+  {
+    "s": "Место на диске",
+    "t": "Disk space"
+  },
+  {
+    "s": "Центр восстановления",
+    "t": "Recovery center"
+  },
+  {
+    "s": "Покажет изменения Windows и доступные способы возврата.",
+    "t": "Review Windows changes and available ways to undo them."
+  },
+  {
+    "s": "Изменения Windows",
+    "t": "Windows changes"
+  },
+  {
+    "s": "Откроет настройки внешнего вида Windows.",
+    "t": "Open Windows appearance settings."
+  },
+  {
+    "s": "Оформление",
+    "t": "Appearance"
+  },
+  {
+    "s": "Покажет программы, запускаемые вместе с Windows.",
+    "t": "Show apps that start with Windows."
+  },
+  {
+    "s": "В каждом разделе можно проверить сохранённые значения перед возвратом. Удалённые при очистке файлы вернуть нельзя.",
+    "t": "Review saved settings in each section before restoring them. Files deleted during cleanup cannot be recovered."
+  },
+  {
+    "s": "Понедельник",
+    "t": "Monday"
+  },
+  {
+    "s": "Готов отчёт о состоянии компьютера",
+    "t": "Your PC status report is ready"
+  },
+  {
+    "s": "Новых уведомлений нет",
+    "t": "No new notifications"
+  },
+  {
+    "s": "Прочитано",
+    "t": "Read"
+  },
+  {
+    "s": "Расписание выключено",
+    "t": "Schedule off"
+  },
+  {
+    "s": "Нет данных о диске",
+    "t": "Disk information unavailable"
+  },
+  {
+    "s": "Не удалось сохранить настройки",
+    "t": "Could not save settings"
+  },
+  {
+    "s": "Не удалось сохранить отчёт. Повторите проверку.",
+    "t": "Could not save the report. Try again."
+  },
+  {
+    "s": "Уведомления, еженедельный отчёт и центр восстановления",
+    "t": "Notifications, weekly report and recovery center"
+  },
+  {
+    "s": "Обслуживание",
+    "t": "Maintenance"
+  },
+  {
+    "s": "Откроет уведомления, еженедельный отчёт и центр восстановления.",
+    "t": "Open notifications, weekly report and recovery center."
+  },
+  {
+    "s": "Сохранено изменений Windows: {0}",
+    "t": "Saved Windows changes: {0}"
+  },
+  {
+    "s": "Осталось установить программ: {0}",
+    "t": "Apps left to install: {0}"
+  },
+  {
+    "s": "Следующий отчёт: {0}",
+    "t": "Next report: {0}"
+  },
+  {
+    "s": "Отчёт за {0}",
+    "t": "Report for {0}"
+  },
+  {
+    "s": "Свободно на диске Windows: {0} ГБ",
+    "t": "Free space on Windows drive: {0} GB"
+  },
+  {
+    "s": "Готовность к работе",
+    "t": "Readiness"
+  },
+  {
+    "s": "Среда .NET входит в поставку. WinGet нужен для управления программами.",
+    "t": ".NET is included. WinGet is used to manage apps."
+  },
+  {
+    "s": "Помощь с запуском",
+    "t": "Launch help"
+  },
+  {
+    "s": "Клиент не открывается",
+    "t": "The client won't open"
+  },
+  {
+    "s": "Обновление не скачивается",
+    "t": "The update won't download"
+  },
+  {
+    "s": "Не найден файл программы",
+    "t": "Application file missing"
+  },
+  {
+    "s": "Перейти к проверке",
+    "t": "Go to check"
+  },
+  {
+    "s": "Откроет подходящую проверку или поиск установленного клиента. Исправление файлов требует подтверждения.",
+    "t": "Open a relevant check or search for the installed client. Repairing files requires confirmation."
+  },
+  {
+    "s": "Для Windows 10 без обновлений",
+    "t": "For unpatched Windows 10"
+  },
+  {
+    "s": "Обычная версия",
+    "t": "Standard edition"
+  },
+  {
+    "s": "Клиент не найден",
+    "t": "Client not found"
+  },
+  {
+    "s": "WinGet не найден",
+    "t": "WinGet not found"
+  },
+  {
+    "s": "Клиент найден",
+    "t": "Client found"
+  },
+  {
+    "s": "WinGet доступен",
+    "t": "WinGet available"
+  },
+  {
+    "s": "Проверяем компоненты…",
+    "t": "Checking components…"
+  },
+  {
+    "s": "В очереди: {0} · Ошибок за неделю: {1}",
+    "t": "Queued: {0} · Errors this week: {1}"
+  },
+  {
+    "s": "Размер папки клиента: {0} МБ",
+    "t": "Client folder size: {0} MB"
+  },
+  {
+    "s": "🔄 Обновление Windows установлено — компьютер перезагружается",
+    "t": "🔄 Windows update installed — the computer is restarting"
+  },
+  {
+    "s": "📢 Установлен клиент для обновлённой Windows — заменю его версией {0} для Windows 10 без обновлений",
+    "t": "📢 The installed client is for updated Windows — replacing it with the {0} edition for Windows 10 without updates"
+  },
+  {
+    "s": "📢 Windows обновлена — заменю клиент обычной версией {0} с защитой CET",
+    "t": "📢 Windows is updated — replacing the client with the regular {0} edition with CET protection"
+  },
+  {
+    "s": "📥 Установка клиента {0}...",
+    "t": "📥 Installing client {0}..."
+  },
+  {
+    "s": "Пауза",
+    "t": "Pause"
+  },
+  {
+    "s": "Загрузка продолжается",
+    "t": "Resuming download"
+  },
+  {
+    "s": "Загрузка приостановлена",
+    "t": "Download paused"
+  },
+  {
+    "s": "Приостановит или продолжит загрузку архива клиента.",
+    "t": "Pause or resume the client archive download."
+  },
+  {
+    "s": "Данные о состоянии дисков недоступны",
+    "t": "Disk health data unavailable"
+  },
+  {
+    "s": "Не удалось получить данные SMART",
+    "t": "Could not retrieve SMART data"
+  },
+  {
+    "s": "❌ Для этих программ нет проверенных установщиков. Скачайте их в кэш заново.",
+    "t": "❌ No verified installers for these apps. Download them to the cache again."
+  },
+  {
+    "s": "1 / 3 · Выберите содержимое набора",
+    "t": "1 / 3 · Choose kit contents"
+  },
+  {
+    "s": "Назад",
+    "t": "Back"
+  },
+  {
+    "s": "Вернуться на предыдущий шаг без удаления файлов.",
+    "t": "Go back without deleting any files."
+  },
+  {
+    "s": "Как восстановить",
+    "t": "How to restore"
+  },
+  {
+    "s": "Показать порядок восстановления после установки Windows.",
+    "t": "Show the steps to restore after installing Windows."
+  },
+  {
+    "s": "2 / 3 · Проверка файлов на носителе",
+    "t": "2 / 3 · Verify files on the drive"
+  },
+  {
+    "s": "Файл восстановления и сценарий запуска записаны.",
+    "t": "The restore file and startup script have been saved."
+  },
+  {
+    "s": "3 / 3 · Восстановление",
+    "t": "3 / 3 · Restore"
+  },
+  {
+    "s": "За последние 30 дней",
+    "t": "Last 30 days"
+  },
+  {
+    "s": "Включать состояние дисков SMART",
+    "t": "Include SMART disk health"
+  },
+  {
+    "s": "Откроет подробные показания дисков и проверки оборудования.",
+    "t": "Show detailed disk readings and hardware checks."
+  },
+  {
+    "s": "После подтверждения вернёт исходное значение.",
+    "t": "Restore the original value after confirmation."
+  },
+  {
+    "s": "Офлайн-флешка",
+    "t": "Offline USB drive"
+  },
+  {
+    "s": "Проверить кэш и собрать переносной набор программ",
+    "t": "Check the cache and build a portable app kit"
+  },
+  {
+    "s": "Открыть параметры Windows. Изменения вы выбираете самостоятельно.",
+    "t": "Open Windows Settings. You choose which settings to change."
+  },
+  {
+    "s": "Выбрать приложения по умолчанию",
+    "t": "Choose default apps"
+  },
+  {
+    "s": "Настроить игровой режим",
+    "t": "Configure Game Mode"
+  },
+  {
+    "s": "Настроить уведомления",
+    "t": "Manage notifications"
+  },
+  {
+    "s": "Настроить размер текста",
+    "t": "Change text size"
+  },
+  {
+    "s": "Параметры для разработчиков",
+    "t": "Developer settings"
+  },
+  {
+    "s": "Настроить питание и сон",
+    "t": "Adjust power and sleep"
+  },
+  {
+    "s": "Проверить установщики и собрать переносной набор из кэша.",
+    "t": "Check installers and build a portable kit from the cache."
+  },
+  {
+    "s": "Свободно на носителе {0} МБ\n",
+    "t": "Free space on drive {0} MB\n"
+  },
+  {
+    "s": "Проверенные установщики занимают {0} МБ\n{1}",
+    "t": "Verified installers use {0} MB\n{1}"
+  },
+  {
+    "s": "Проверьте доступность кэша. {0}",
+    "t": "Check access to the cache. {0}"
+  },
+  {
+    "s": "\nНе прошли проверку ({0}) — {1}",
+    "t": "\nFailed verification ({0}) — {1}"
+  },
+  {
+    "s": "В папку кэша будут добавлены копия клиента (около 250 МБ), файл ответа и файл запуска.\n\nПапка: {0}\nПрограмм в наборе: {1}\n{2}\n\nПродолжить?",
+    "t": "A copy of the client (about 250 MB), an answer file and a startup file will be added to the cache folder.\n\nFolder: {0}\nApps in kit: {1}\n{2}\n\nContinue?"
+  },
+  {
+    "s": "Отсутствуют или пусты файлы {0}",
+    "t": "Missing or empty files {0}"
+  },
+  {
+    "s": "До переустановки отдельно скопируйте личные файлы. Сохраните набор вне системного диска.\n\nПосле установки Windows подключите носитель и откройте папку набора. Запустите restore.cmd и проверьте список программ для ручной установки.\n\n{0}",
+    "t": "Back up personal files separately before reinstalling. Keep the kit off the system drive.\n\nAfter installing Windows, connect the drive and open the kit folder. Run restore.cmd and check which apps need manual installation.\n\n{0}"
+  },
+  {
+    "s": "Вернуть · {0}",
+    "t": "Restore · {0}"
+  },
+  {
+    "s": "План обновления изменился. Проверьте версии ещё раз.",
+    "t": "The update plan has changed. Check the versions again."
+  },
+  {
+    "s": "Сначала обновит лаунчер, затем после перезапуска обновит установленный клиент.",
+    "t": "Update the launcher first, then update the installed client after restart."
+  },
+  {
+    "s": "Попробуйте в Ven4Tools 8",
+    "t": "Try in Ven4Tools 8"
+  },
+  {
+    "s": "Обзор компьютера",
+    "t": "PC overview"
+  },
+  {
+    "s": "Откроет обзор компьютера в клиенте.",
+    "t": "Open the PC overview in the client."
+  },
+  {
+    "s": "Поиск задач · Ctrl+K",
+    "t": "Task search · Ctrl+K"
+  },
+  {
+    "s": "Откроет поиск задач и наборов программ.",
+    "t": "Search tasks and app sets."
+  },
+  {
+    "s": "Проверка компьютера",
+    "t": "PC checkup"
+  },
+  {
+    "s": "Откроет отчёт, уведомления и восстановление.",
+    "t": "Open reports, notifications and recovery."
+  },
+  {
+    "s": "ОФОРМЛЕНИЕ",
+    "t": "APPEARANCE"
+  },
+  {
+    "s": "Тема лаунчера",
+    "t": "Launcher theme"
+  },
+  {
+    "s": "Как на сайте",
+    "t": "Match website"
+  },
+  {
+    "s": "Общая тема с клиентом",
+    "t": "Share theme with client"
+  },
+  {
+    "s": "При переключении между окнами оба приложения используют последнюю выбранную тему.",
+    "t": "When you switch windows, both apps use the last theme you selected."
+  },
+  {
+    "s": "Установить недостающие компоненты через лаунчер.",
+    "t": "Install missing components via the launcher."
+  },
+  {
+    "s": "Указать папку с установленным клиентом.",
+    "t": "Choose the installed client folder."
+  },
+  {
+    "s": "Проверочный запуск",
+    "t": "Test launch"
+  },
+  {
+    "s": "Закрыть настройки и проверить запуск клиента после ремонта.",
+    "t": "Close settings and test the client after repair."
+  },
+  {
+    "s": "Удалить клиент…",
+    "t": "Remove client…"
+  },
+  {
+    "s": "Просмотреть условия удаления клиента и подтвердить действие.",
+    "t": "Review removal details and confirm."
+  },
+  {
+    "s": "Сначала лаунчер {0}, после перезапуска клиент {1}. Продолжить?",
+    "t": "Launcher {0} first, then client {1} after restart. Continue?"
+  },
+  {
+    "s": "Примерить оформление рабочего стола",
+    "t": "Preview desktop styles"
+  },
+  {
+    "s": "Показать фирменные обои и тёплую панель задач.",
+    "t": "Preview the signature wallpaper and a warm taskbar."
+  },
+  {
+    "s": "Север",
+    "t": "Northern sky"
+  },
+  {
+    "s": "Показать холодные оттенки и морской акцент.",
+    "t": "Preview cool tones and an ocean blue accent."
+  },
+  {
+    "s": "Сумерки",
+    "t": "Twilight"
+  },
+  {
+    "s": "Показать вечерний фон и фиолетовый акцент.",
+    "t": "Preview a sunset background and a violet accent."
+  },
+  {
+    "s": "Тема панели задач",
+    "t": "Taskbar theme"
+  },
+  {
+    "s": "Курсоры",
+    "t": "Cursors"
+  },
+  {
+    "s": "Звуки",
+    "t": "Sounds"
+  },
+  {
+    "s": "Применить выбранное",
+    "t": "Apply selection"
+  },
+  {
+    "s": "Изменить только отмеченные элементы и сохранить прежние настройки для отката.",
+    "t": "Change selected items only and save previous settings for recovery."
+  },
+  {
+    "s": "Готово. Тему панели задач можно вернуть отдельно в разделе ниже.",
+    "t": "Done. You can restore the taskbar theme separately below."
+  },
+  {
+    "s": "Применены не все изменения. {0}",
+    "t": "Some changes could not be applied. {0}"
+  },
+  {
+    "s": "Очистка диска · без отмены",
+    "t": "Disk cleanup · cannot be undone"
+  },
+  {
+    "s": "Обновления программ через WinGet",
+    "t": "App updates via WinGet"
+  },
+  {
+    "s": "Минуты",
+    "t": "Minutes"
+  },
+  {
+    "s": "Автозагрузка недоступна",
+    "t": "Startup information unavailable"
+  },
+  {
+    "s": "Обновления программ не проверены",
+    "t": "App updates were not checked"
+  },
+  {
+    "s": "Выберите хотя бы один день.",
+    "t": "Select at least one day."
+  },
+  {
+    "s": "В автозагрузке включено задач: {0}",
+    "t": "Enabled startup items: {0}"
+  },
+  {
+    "s": "Обновлений программ: {0}",
+    "t": "App updates: {0}"
+  },
+  {
+    "s": "Анимация Венчика и интерфейса",
+    "t": "Animate Venchik and the interface"
+  },
+  {
+    "s": "В папку кэша будут добавлены копия клиента ({0} МБ), файл ответа и файл запуска.\n\nПапка: {1}\nПрограмм в наборе: {2}\n{3}\n\nПродолжить?",
+    "t": "A copy of the client ({0} MB), an answer file and a startup file will be added to the cache folder.\n\nFolder: {1}\nApps in kit: {2}\n{3}\n\nContinue?"
+  },
+  {
+    "s": "\n⚠️ Не вошли (нет проверенного установщика в кэше): {0}.",
+    "t": "\n⚠️ Excluded (no verified installer in cache): {0}."
+  },
+  {
+    "s": "Не прошли проверку файлы {0}",
+    "t": "Files that failed verification: {0}"
+  },
+  {
+    "s": "WinGet не вернул список. Программы из реестра сохранены для ручной установки.",
+    "t": "WinGet returned no list. Apps from the registry were saved for manual installation."
   }
 ]

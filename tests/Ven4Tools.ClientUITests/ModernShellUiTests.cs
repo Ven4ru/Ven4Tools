@@ -71,6 +71,67 @@ namespace Ven4Tools.ClientUITests
             Retry.WhileNull(() => Find(s, automationId), timeout: ElementTimeout,
                 interval: TimeSpan.FromMilliseconds(250), throwOnTimeout: false).Result;
 
+        [TestMethod]
+        public void ReviewShowsReportAndMarksItRead()
+        {
+            var s = Require();
+            var file = Path.Combine(SettingsDir, "weekly-review.json");
+            var old = File.Exists(file) ? File.ReadAllBytes(file) : null;
+            WaitFor(s, "btnOverviewTab")!.AsButton().Invoke();
+            WaitFor(s, "ReviewButton")!.AsButton().Invoke();
+            var window = Retry.WhileNull(() => s.MainWindow.ModalWindows
+                .FirstOrDefault(w => w.FindFirstDescendant(cf => cf.ByAutomationId("RunReport")) != null),
+                timeout: ElementTimeout, interval: TimeSpan.FromMilliseconds(200)).Result;
+            Assert.IsNotNull(window);
+            try
+            {
+                AutomationElement Item(string id) => window!.FindFirstDescendant(cf => cf.ByAutomationId(id))!;
+                Item("RunReport").AsButton().Invoke();
+                Assert.IsTrue(Retry.WhileFalse(() => Item("Report").Name.Contains("Ошибок за неделю") &&
+                    Item("ReadButton").IsEnabled, timeout: TimeSpan.FromSeconds(45)).Result);
+                Assert.IsTrue(File.Exists(file));
+                Item("ReadButton").AsButton().Invoke();
+                Assert.IsTrue(Retry.WhileFalse(() => !Item("ReadButton").IsEnabled, timeout: ElementTimeout).Result);
+            }
+            finally
+            {
+                window!.Close();
+                if (old == null) File.Delete(file); else File.WriteAllBytes(file, old);
+            }
+        }
+
+        [TestMethod]
+        public void TaskSearchOpensCatalog()
+        {
+            var s = Require();
+            var search = WaitFor(s, "btnTaskSearch");
+            Assert.IsNotNull(search);
+            search!.AsButton().Invoke();
+            var dialog = Retry.WhileNull(() => s.MainWindow.ModalWindows
+                .FirstOrDefault(w => w.FindFirstDescendant(cf => cf.ByAutomationId("Query")) != null),
+                timeout: ElementTimeout, interval: TimeSpan.FromMilliseconds(250)).Result;
+            Assert.IsNotNull(dialog);
+            try
+            {
+                var input = dialog!.FindFirstDescendant(cf => cf.ByAutomationId("Query"));
+                Assert.IsNotNull(input);
+                input!.AsTextBox().Text = "каталог";
+                var item = Retry.WhileNull(() => dialog.FindFirstDescendant(cf => cf.ByAutomationId("Results"))
+                    ?.FindFirstDescendant(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Button)),
+                    timeout: ElementTimeout, interval: TimeSpan.FromMilliseconds(200)).Result;
+                Assert.IsNotNull(item);
+                item!.AsButton().Invoke();
+                Assert.IsNotNull(WaitFor(s, "btnInstall"));
+            }
+            finally
+            {
+                var remaining = s.MainWindow.ModalWindows
+                    .FirstOrDefault(w => w.FindFirstDescendant(cf => cf.ByAutomationId("Query")) != null);
+                remaining?.Close();
+                Find(s, "btnOverviewTab")?.AsButton().Invoke();
+            }
+        }
+
         private static bool WaitGone(AppSession s, string automationId) =>
             Retry.WhileTrue(() => Find(s, automationId) is { IsOffscreen: false }, timeout: ElementTimeout,
                 interval: TimeSpan.FromMilliseconds(250), throwOnTimeout: false).Success;
@@ -121,14 +182,28 @@ namespace Ven4Tools.ClientUITests
             home!.AsButton().Invoke();
 
             // Набор открывает каталог и отмечает свои программы; установка не начинается.
-            var inSet = Retry.WhileNull(() => Find(s, "btnSetRemove_firefox"), timeout: TimeSpan.FromSeconds(40),
-                interval: TimeSpan.FromMilliseconds(400), throwOnTimeout: false).Result;
-            Assert.IsNotNull(inSet, "Готовый набор не отметил Firefox в каталоге.");
-            Assert.IsNotNull(Find(s, "btnSetRemove_7zip"), "Готовый набор не отметил 7-Zip в каталоге.");
-            Assert.IsNull(Find(s, "btnCancelInstall"), "Готовый набор не должен запускать установку сам.");
-
-            Find(s, "btnClearSelection")!.AsButton().Invoke();
-            Assert.IsTrue(WaitGone(s, "btnSetRemove_firefox"), "«Очистить набор» не сняла отметки.");
+            try
+            {
+                var inSet = Retry.WhileNull(() => Find(s, "btnSetRemove_7zip"), timeout: TimeSpan.FromSeconds(40),
+                    interval: TimeSpan.FromMilliseconds(400), throwOnTimeout: false).Result;
+                Assert.IsNotNull(inSet, "Готовый набор не отметил 7-Zip в каталоге.");
+                // Когда поставщик не отдаёт установщик, клиент обязан пропустить недоступную строку.
+                // Сверяем с состоянием самой карточки, а не с доступностью внешнего сайта.
+                foreach (string id in new[] { "firefox", "telegram", "vlc", "onlyoffice", "sumatra-pdf" })
+                {
+                    var toggle = WaitFor(s, "chkApp_" + id);
+                    Assert.IsNotNull(toggle, $"Нет карточки {id}.");
+                    Assert.AreEqual(toggle!.IsEnabled, Find(s, "btnSetRemove_" + id) != null,
+                        $"Состав набора не соответствует доступности {id}.");
+                }
+                Assert.IsNull(Find(s, "btnCancelInstall"), "Готовый набор не должен запускать установку сам.");
+            }
+            finally
+            {
+                Find(s, "btnClearSelection")?.AsButton().Invoke();
+            }
+            Assert.IsTrue(WaitGone(s, "btnSetRemove_7zip"), "«Очистить набор» не сняла отметки.");
+            Assert.IsTrue(WaitGone(s, "btnSetRemove_firefox"), "Firefox остался в наборе.");
         }
 
         /// <summary>Выбирает кнопку-категорию — элемент списка категорий с одиночным выбором.</summary>

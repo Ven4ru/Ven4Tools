@@ -19,6 +19,7 @@ namespace Ven4Tools.ViewModels
     {
         public AppInfo App { get; }
         public string AppId => App.Id;
+        public int PopularRank => PopularApps.Rank(AppId);
         public string DisplayName => App.DisplayName;
         public string CategoryString => App.CategoryString;
         public bool IsUserAdded => App.IsUserAdded;

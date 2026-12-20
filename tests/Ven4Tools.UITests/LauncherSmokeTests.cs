@@ -272,6 +272,15 @@ public sealed class LauncherSmokeTests : IDisposable
             interval: TimeSpan.FromMilliseconds(250)).Result
             ?? throw new InvalidOperationException("Окно «Настройки» не открылось.");
 
+        Assert.True(Retry.WhileFalse(() => settingsWindow.FindFirstDescendant(
+            c => c.ByAutomationId("Readiness"))?.Name.Contains("WinGet") == true,
+            timeout: TimeSpan.FromSeconds(15)).Result);
+        settingsWindow.FindFirstDescendant(c => c.ByAutomationId("Issue"))!.AsComboBox().Select(1);
+        settingsWindow.FindFirstDescendant(c => c.ByAutomationId("btnTroubleshoot"))!.AsButton().Invoke();
+        Assert.True(Retry.WhileFalse(() => settingsWindow.FindFirstDescendant(
+            c => c.ByAutomationId("btnConnectionDiagnostics"))?.IsOffscreen == false,
+            timeout: TimeSpan.FromSeconds(5)).Result);
+
         foreach (string automationId in new[]
         {
             "chkBackgroundUpdates",
@@ -297,10 +306,17 @@ public sealed class LauncherSmokeTests : IDisposable
             .AsRadioButton();
         bool wasManual = manual.IsChecked == true;
         auto.Click();
-        Assert.True(auto.IsChecked);
+        Assert.True(Retry.WhileFalse(() => auto.IsChecked == true, TimeSpan.FromSeconds(3)).Success);
         manual.Click();
-        Assert.True(manual.IsChecked);
+        Assert.True(Retry.WhileFalse(() => manual.IsChecked == true, TimeSpan.FromSeconds(3)).Success);
         if (!wasManual) auto.Click();
+
+        var source = settingsWindow.FindFirstDescendant(c => c.ByAutomationId("cmbDownloadSource"))!.AsComboBox();
+        string previous = source.SelectedItem!.Text;
+        source.Select(5);
+        Assert.True(Retry.WhileFalse(() => source.SelectedItem?.Text.Contains("GitVerse") == true,
+            TimeSpan.FromSeconds(3)).Success);
+        source.Select(previous);
 
         // «Проверить и восстановить клиент»: в тестовом окружении клиент не
         // установлен (VEN4TOOLS_UI_TEST_ROOT — пустая песочница), поэтому проверка

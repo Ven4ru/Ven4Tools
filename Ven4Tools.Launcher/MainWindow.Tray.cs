@@ -60,6 +60,10 @@ namespace Ven4Tools.Launcher
 
                 var contextMenu = new ContextMenuStrip();
                 contextMenu.Items.Add(Tr("Показать окно"), null, (s, e) => Dispatcher.Invoke(ShowWindow));
+                contextMenu.Items.Add(Tr("Каталог"), null, (_, _) => Dispatcher.Invoke(() => OpenClientPage("catalog")));
+                contextMenu.Items.Add(Tr("Диагностика"), null, (_, _) => Dispatcher.Invoke(() => OpenClientPage("diagnostics")));
+                contextMenu.Items.Add(Tr("Очистка диска"), null, (_, _) => Dispatcher.Invoke(() => OpenClientPage("disk")));
+                contextMenu.Items.Add(Tr("Обновления программ"), null, (_, _) => Dispatcher.Invoke(() => OpenClientPage("updates")));
                 contextMenu.Items.Add(Tr("Проверить обновления"), null, (s, e) =>
                 {
                     // Единый путь ручной проверки — тот же, что кнопка «Проверить

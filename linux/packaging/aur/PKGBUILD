@@ -1,6 +1,6 @@
 # Maintainer: Ven4Tools <ven4ru@users.noreply.github.com>
 pkgname=ven4tools-bin
-pkgver=7.1.0
+pkgver=7.3.0
 pkgrel=1
 pkgdesc="Program catalog with one-click Flathub installs, sets, updates and Venchik personalization (beta)"
 arch=('x86_64')

@@ -10,6 +10,8 @@
                 <StackPanel>
                     <TextBlock Text="{Binding FreeSpaceText}" FontWeight="SemiBold" FontSize="13"
                                Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,4"/>
+                    <TextBlock Text="{Binding SpacePreview}" FontSize="14" TextWrapping="Wrap" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,6"/>
                     <TextBlock TextWrapping="Wrap" FontSize="12" Margin="0,0,0,12"
                                Foreground="{DynamicResource TextSecondary}"
                                Text="Удаление идёт штатными средствами Windows («Очистка диска», DISM, корзина). Вернуть удалённое нельзя, поэтому по умолчанию ничего не отмечено."/>

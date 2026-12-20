@@ -33,12 +33,48 @@ namespace Ven4Tools.Views.Tabs
         public bool IsInstalling => _viewModel.IsInstalling;
         public string SelectedInstallDrive => _viewModel.SelectedInstallDrive;
 
+        private readonly Button _scenario = new()
+        {
+            Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Left,
+            Margin = new Thickness(12, 4, 0, 4), Padding = new Thickness(14, 6, 14, 6),
+            ToolTip = "Открыть параметры Windows. Изменения вы выбираете самостоятельно."
+        };
+
+        internal void ShowScenario(string key)
+        {
+            var (label, page) = key switch
+            {
+                "home" => ("Выбрать приложения по умолчанию", "defaultapps"),
+                "games" => ("Настроить игровой режим", "gaming-gamemode"),
+                "work" => ("Настроить уведомления", "notifications"),
+                "family" => ("Настроить размер текста", "easeofaccess-display"),
+                "dev" => ("Параметры для разработчиков", "developers"),
+                "laptop" => ("Настроить питание и сон", "powersleep"),
+                _ => ("", "")
+            };
+            _scenario.Content = label;
+            _scenario.Visibility = page.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+            _scenario.Click -= OpenSettings;
+            _scenario.Tag = page;
+            _scenario.Click += OpenSettings;
+        }
+
+        private void OpenSettings(object sender, RoutedEventArgs e)
+        {
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:" + _scenario.Tag) { UseShellExecute = true }); }
+            catch (Exception ex) { MessageBox.Show(ex.Message); }
+        }
+
         public CatalogTab()
         {
             InitializeComponent();
             DataContext = _viewModel;
             _viewModel.OwnerWindowProvider = () => Window.GetWindow(this);
-            Content = new CatalogCardsView(_viewModel.CategoryHeaders);
+            var panel = new DockPanel();
+            DockPanel.SetDock(_scenario, Dock.Top);
+            panel.Children.Add(_scenario);
+            panel.Children.Add(new CatalogCardsView(_viewModel.CategoryHeaders));
+            Content = panel;
 
             _profileChangedHandler = () => Dispatcher.Invoke(() =>
             {

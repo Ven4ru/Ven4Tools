@@ -181,7 +181,8 @@ namespace Ven4Tools
                 // доступный только текущему пользователю, служит безопасным каналом
                 // запроса штатного закрытия между разными уровнями целостности.
                 _clientControlServer = new ClientControlServer(() =>
-                    Dispatcher.BeginInvoke(new Action(main.CloseByLauncher)));
+                    Dispatcher.BeginInvoke(new Action(main.CloseByLauncher)),
+                    page => Dispatcher.BeginInvoke(new Action(() => main.OpenPage(page))));
                 _clientControlServer.Start();
 
                 // Фоновые уведомления об обновлениях/новых приложениях — после показа
@@ -210,6 +211,8 @@ namespace Ven4Tools
 
                 if (Unattended != null)
                     _ = RunUnattendedAsync(main, Unattended);
+                else if (e.Args.Length == 2 && e.Args[0] == "--page" && ClientControlChannel.IsPage(e.Args[1]))
+                    main.OpenPage(e.Args[1]);
                 else
                     OfferResumePendingInstall(main);
             }
@@ -369,9 +372,9 @@ namespace Ven4Tools
         /// <summary>
         /// Прошлая установка набора не дошла до конца (перезагрузка, закрытие, сбой) —
         /// спрашиваем, ставить ли оставшееся. Без согласия ничего не устанавливается,
-        /// а очередь забывается, чтобы вопрос не повторялся при каждом запуске.
+        /// а отложенная очередь остаётся доступной из обзора.
         /// </summary>
-        private void OfferResumePendingInstall(MainWindow main)
+        internal void OfferResumePendingInstall(MainWindow main)
         {
             var pending = PendingInstallQueue.Default.Load(DateTime.UtcNow);
             if (pending == null) return;
@@ -379,14 +382,15 @@ namespace Ven4Tools
             var answer = MessageBox.Show(main,
                 "В прошлый раз установка набора не была завершена.\n\n" +
                 $"Осталось установить: {pending.AppIds.Count} ({DescribeIds(pending.AppIds)}).\n\n" +
-                "Продолжить установку?",
+                "Да — продолжить. Нет — удалить очередь. Отмена — отложить.",
                 "Ven4Tools — незавершённая установка",
-                MessageBoxButton.YesNo, MessageBoxImage.Question);
+                MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.Cancel);
 
-            if (answer != MessageBoxResult.Yes)
+            if (answer == MessageBoxResult.Cancel) return;
+            if (answer == MessageBoxResult.No)
             {
                 PendingInstallQueue.Default.Clear();
-                AppLogger.Write("[App] Незавершённая установка набора: пользователь отказался продолжать");
+                main.RefreshPending();
                 return;
             }
 

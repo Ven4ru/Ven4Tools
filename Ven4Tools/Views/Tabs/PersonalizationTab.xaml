@@ -43,6 +43,24 @@
                         ToolTip="Возвращает курсоры, обои, экран блокировки, звуки и заставку, какими они были до Ven4Tools."/>
             </StackPanel>
 
+            <Expander x:Name="DesktopStyles" Header="Примерить оформление рабочего стола" Expanded="PreviewDesktop" Margin="0,0,0,18">
+                <StackPanel Margin="12">
+                    <WrapPanel Margin="0,0,0,12">
+                        <Button Content="Венчик" Tag="venchik" Click="PreviewDesktop" Style="{StaticResource PersonalAction}" ToolTip="Показать фирменные обои и тёплую панель задач."/>
+                        <Button x:Name="NorthStyle" Content="Север" Tag="sea" Click="PreviewDesktop" Style="{StaticResource PersonalAction}" ToolTip="Показать холодные оттенки и морской акцент."/>
+                        <Button x:Name="DuskStyle" Content="Сумерки" Tag="violet" Click="PreviewDesktop" Style="{StaticResource PersonalAction}" ToolTip="Показать вечерний фон и фиолетовый акцент."/>
+                    </WrapPanel>
+                    <controls:TaskbarPreview x:Name="DesktopView" MaxWidth="392" Height="220" HorizontalAlignment="Stretch"/>
+                    <WrapPanel Margin="0,12">
+                        <CheckBox x:Name="UseBackground" Content="Обои" IsChecked="True" Margin="0,0,18,0"/>
+                        <CheckBox x:Name="UseAccent" Content="Тема панели задач" IsChecked="True" Margin="0,0,18,0"/>
+                        <CheckBox x:Name="UseCursor" Content="Курсоры" Margin="0,0,18,0"/>
+                        <CheckBox x:Name="UseSounds" Content="Звуки"/>
+                    </WrapPanel>
+                    <Button Content="Применить выбранное" Style="{StaticResource PersonalPrimary}" Click="ApplyDesktop" HorizontalAlignment="Left" ToolTip="Изменить только отмеченные элементы и сохранить прежние настройки для отката."/>
+                    <TextBlock x:Name="DesktopResult" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                </StackPanel>
+            </Expander>
             <ItemsControl x:Name="lstParts">
                 <!-- Ровные колонки на всю ширину (как карточки каталога): правый край карточек
                      совпадает с правым краем блока «Панель задач и Пуск» под ними. -->

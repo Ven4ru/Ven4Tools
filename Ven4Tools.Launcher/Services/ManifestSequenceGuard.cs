@@ -30,6 +30,18 @@ internal sealed class ManifestSequenceGuard
     /// <summary>Штатный экземпляр (один на процесс).</summary>
     public static ManifestSequenceGuard Default => _default.Value;
 
+    // Манифест сборки для Windows 10 без обновлений (cdn.ven4tools.ru/legacy/version.json)
+    // нумеруется независимо — у него свой файл. Обычный манифест — прежний файл.
+    private static readonly Lazy<ManifestSequenceGuard> _legacy = new(() => new ManifestSequenceGuard(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Ven4Tools", "Launcher", LauncherEdition.ManifestSequenceFileNameFor(LauncherEdition.LegacyManifestUrl))));
+
+    /// <summary>Экземпляр для манифеста по данному адресу.</summary>
+    public static ManifestSequenceGuard ForManifest(string manifestUrl) =>
+        string.Equals(manifestUrl, LauncherEdition.LegacyManifestUrl, StringComparison.OrdinalIgnoreCase)
+            ? _legacy.Value
+            : Default;
+
     public static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Ven4Tools", "Launcher", FileName);

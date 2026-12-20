@@ -39,6 +39,7 @@ namespace Ven4Tools.Services
         /// <summary>Показывает уведомление: трей-балун, либо запись в лог как fallback.</summary>
         public static void ShowNotification(string title, string body)
         {
+            NoticeHistory.Default.Add(title, body);
             var notifier = _notifier;
             if (notifier != null)
             {

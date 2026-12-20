@@ -50,6 +50,21 @@ namespace Ven4Tools.Launcher
         private string               _lastKnownCdnIp    = "";
         private SettingsWindow?      _settingsWindow;
         private readonly string      _dataFolderPath;
+        private string MotionPreference => Path.Combine(_dataFolderPath, "reduce-motion");
+        internal void SaveMotion(bool enabled)
+        {
+            try
+            {
+                if (enabled) File.Delete(MotionPreference);
+                else
+                {
+                    Directory.CreateDirectory(_dataFolderPath);
+                    File.WriteAllText(MotionPreference, "1");
+                }
+                MotionService.Enabled = enabled && Environment.GetEnvironmentVariable("VEN4TOOLS_REDUCE_MOTION") != "1";
+            }
+            catch (Exception ex) { AddLog(ex.Message); }
+        }
         // Запросы на установку компонентов из setup отложены до первого видимого показа
         // окна: при автозапуске в трее (скрытое окно) UAC/прогресс не должны всплывать незаметно
         private bool                 _pendingSetupComponents = false;
@@ -65,7 +80,9 @@ namespace Ven4Tools.Launcher
         private ToolStripMenuItem?   _trayItemBgUpdates;
         private WatchdogService?     _watchdog;
 
-        public MainWindow()
+        public MainWindow() : this(false) { }
+
+        internal MainWindow(bool localInstall)
         {
             InitializeComponent();
 
@@ -77,6 +94,10 @@ namespace Ven4Tools.Launcher
             txtLauncherVersionLabel.Text = assemblyVersion != null
                 ? $"LAUNCHER  {assemblyVersion.Major}.{assemblyVersion.Minor}"
                 : "LAUNCHER";
+            // Сборка для Windows 10 без обновлений (без CET) — видно сразу, в том числе
+            // на снимках экрана, которые присылают в поддержку.
+            if (LauncherEdition.IsWin10Legacy)
+                txtLauncherVersionLabel.Text += "  ·  WIN10";
 
             logExpander.Expanded += LogExpander_Expanded;
             MotionService.Enabled = Environment.GetEnvironmentVariable("VEN4TOOLS_REDUCE_MOTION") != "1";
@@ -102,8 +123,14 @@ namespace Ven4Tools.Launcher
             Directory.CreateDirectory(appData);
             _settingsPath   = Path.Combine(appData, "launcher_settings.json");
             _dataFolderPath = appData;
+            MotionService.Enabled &= !File.Exists(MotionPreference);
 
             LoadSettings();
+            if (!_isUiTestMode)
+            {
+                ApplyLauncherAppearance();
+                Activated += (_, _) => ApplyLauncherAppearance();
+            }
             // Флаг поведения из свежего подписанного манифеста сохраняется сразу:
             // выключатель должен пережить перезапуск, даже если CDN потом недоступен.
             LauncherFeatureFlags.Changed += () =>
@@ -112,7 +139,7 @@ namespace Ven4Tools.Launcher
             };
             if (_isUiTestMode)
                 _minimizeToTray = false;
-            if (!_isUiTestMode)
+            if (!_isUiTestMode && !localInstall)
                 CreateTrayIcon();
 
             if (string.IsNullOrEmpty(_installPath))
@@ -120,6 +147,8 @@ namespace Ven4Tools.Launcher
                     ? Path.Combine(uiTestRoot, "Install")
                     : ResolveInitialInstallRoot();
 
+            if (!_isUiTestMode)
+                _installPath = LauncherPaths.SafeInstallRoot(_installPath, _dataFolderPath);
             _clientPath = ResolveClientPath();
             // Cleanup — ДО CreateDirectory: иначе target уже существует (пустым) к моменту
             // проверки, и восстановление .backup-* при прерванной установке никогда не сработает.
@@ -170,7 +199,7 @@ namespace Ven4Tools.Launcher
 
             // Фоновый сервис запускается после установки _clientPath:
             // он читает путь клиента при первой проверке обновлений
-            if (!_isUiTestMode)
+            if (!_isUiTestMode && !localInstall)
                 StartBackgroundService();
 
             // Состояние «Контролируемого доступа к папкам» — запрос WMI в фоне заранее,
@@ -180,7 +209,7 @@ namespace Ven4Tools.Launcher
 
             Loaded += async (s, e) =>
             {
-                if (_isUiTestMode)
+                if (_isUiTestMode || localInstall)
                     return;
 
                 // async void: исключение из любого шага стартовой последовательности
@@ -206,6 +235,16 @@ namespace Ven4Tools.Launcher
                     // Свернуть в трей можно, только если значок в трее есть: иначе
                     // скрытое окно вернуть нечем (см. CanHideToTray).
                     bool startHidden = _startMinimized && CanHideToTray;
+
+                    // Сборка для Windows 10 без обновлений: предложение обновить Windows —
+                    // первым экраном, до компонентов и загрузки версий: от ответа зависит,
+                    // какой клиент ставить.
+                    if (RunWin10LegacyStartup(startHidden))
+                    {
+                        ExitApplication();
+                        return;
+                    }
+
                     if (startHidden)
                     {
                         // Окно скрыто (автозапуск в трее) — не запускаем установку выбранных
@@ -219,6 +258,9 @@ namespace Ven4Tools.Launcher
                         await ProcessSetupComponentRequestsAsync();
                     }
                     await LoadVersionsAsync();
+                    if (_continuation != null && !_autoInstallClientAfterVersions) await ContinueClientUpdateAsync();
+                    if (_autoInstallClientAfterVersions)
+                        await AutoInstallClientAsync();
                     await CheckComponentsAutoAsync();
 
                     // Модальные отчёты не показываем поверх скрытого окна (автозапуск в
@@ -278,7 +320,9 @@ namespace Ven4Tools.Launcher
             string legacyRoot = AppDomain.CurrentDomain.BaseDirectory;
             try
             {
-                if (File.Exists(Path.Combine(legacyRoot, LauncherPaths.ClientFolderName, LauncherPaths.ClientExeName)))
+                if (InstallPathGuard.IsClientPathSafe(Path.Combine(legacyRoot, LauncherPaths.ClientFolderName),
+                        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Ven4Tools")) &&
+                    File.Exists(Path.Combine(legacyRoot, LauncherPaths.ClientFolderName, LauncherPaths.ClientExeName)))
                     return legacyRoot;
             }
             catch { /* путь недоступен — идём дальше */ }

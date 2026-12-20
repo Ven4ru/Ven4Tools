@@ -189,6 +189,7 @@
                         <TextBlock x:Name="txtHeaderTitle" Text="Ven4Tools" FontSize="16" FontWeight="SemiBold"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button x:Name="btnTaskSearch" Content="Найти действие    Ctrl + K" Click="SearchTasks" ToolTip="Поиск по задачам и разделам." Padding="12,0" Height="32" Margin="0,0,10,0"/>
                         <!-- Плашка той же высоты, что кнопка настроек рядом (32). -->
                         <Border Style="{StaticResource PillStatusStyle}" Margin="0,0,8,0" Height="32">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
