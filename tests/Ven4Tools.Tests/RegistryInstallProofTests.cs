@@ -25,4 +25,15 @@ public class RegistryInstallProofTests
         Assert.False(RegistryInstallProof.Matches(id,key,name,publisher,""));
         Assert.False(RegistryInstallProof.Matches("User.unknown",key,name,publisher,version));
     }
+
+    [Theory]
+    [InlineData("Yandex", "26.6.0.1831", true, true)]
+    [InlineData("Yandex", "26.6.0.1831", false, false)]
+    [InlineData("Yandex", "26.5.0.1831", true, false)]
+    [InlineData("Yandex helper", "26.6.0.1831", true, false)]
+    [InlineData(null, null, true, false)]
+    public void BrowserProofRequiresVersionProductAndSignature(string? name, string? version, bool trusted, bool expected)
+    {
+        Assert.Equal(expected, RegistryInstallProof.MatchesBrowser("26.6.0.1831", name, version, trusted));
+    }
 }

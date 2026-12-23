@@ -132,7 +132,10 @@ namespace Ven4Tools.Services
             {
                 // Сравниваем версии в одном источнике, даже если winget появился в ходе установки.
                 var after = RegistryInstallProof.Read(outcomeCheckId);
-                if (exitCodeSuccess && after is { Length: > 0 } && (!post.WasInstalled || baseline.WasInstalled))
+                if (after is { Length: > 0 } && (!post.WasInstalled || baseline.WasInstalled) &&
+                    (outcomeCheckId == "Yandex.Browser"
+                        ? await Task.Run(() => RegistryInstallProof.VerifiedBrowser(after), token)
+                        : exitCodeSuccess))
                     post = new InstalledBaseline { VerificationSupported = true, WasInstalled = true, Version = after };
             }
 

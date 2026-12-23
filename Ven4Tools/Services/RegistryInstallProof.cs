@@ -47,6 +47,26 @@ internal static class RegistryInstallProof
             || (id == "Notepad++.Notepad++" && name == "Notepad++ (64-bit x64)");
     }
 
+    internal static bool MatchesBrowser(string version, string? product, string? fileVersion, bool trusted) =>
+        trusted && product == "Yandex" && Version.TryParse(version, out _) && fileVersion == version;
+
+    // Установщик браузера может вернуть ошибку после успешной установки основного модуля.
+    // Проверяем только известный путь. Команды и пути из реестра не используем.
+    internal static bool VerifiedBrowser(string version)
+    {
+        try
+        {
+            var root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            if (!System.IO.Path.IsPathFullyQualified(root)) return false;
+            var path = System.IO.Path.Combine(root, "Yandex", "YandexBrowser", "Application", "browser.exe");
+            if (!System.IO.File.Exists(path)) return false;
+            var info = System.Diagnostics.FileVersionInfo.GetVersionInfo(path);
+            return MatchesBrowser(version, info.ProductName, info.ProductVersion,
+                Ven4Tools.Shared.AuthenticodeVerifier.IsSignedByOrganization(path, new[] { "YANDEX LLC" }, out _));
+        }
+        catch (Exception) { return false; }
+    }
+
     // null — нет достоверной проверки, пустая строка — подтверждено отсутствие.
     internal static string? Read(string id)
     {
