@@ -27,36 +27,55 @@ internal static class InstallStatistics
     {
         get
         {
-            try
-            {
-                using var k = Registry.CurrentUser.OpenSubKey(Key);
-                return k?.GetValue(Value) is int v && v == 1;
-            }
-            catch { return false; }
+            lock (Gate) return !suspended && ReadConsent();
         }
     }
 
-    internal static bool Set(bool enabled)
+    private static bool ReadConsent()
     {
         try
         {
-            using var k = Registry.CurrentUser.CreateSubKey(Key);
-            if (enabled) k.SetValue(Value, 1, RegistryValueKind.DWord);
-            else
-            {
-                Interlocked.Exchange(ref lifetime, new CancellationTokenSource()).Cancel();
-                k.DeleteValue(Value, false);
-            }
-            return Enabled == enabled;
+            using var k = Registry.CurrentUser.OpenSubKey(Key);
+            return k?.GetValue(Value) is int v && v == 1;
         }
         catch { return false; }
     }
 
-    private static CancellationTokenSource lifetime = new();
-    private static readonly HttpClient Client = new(new HttpClientHandler
+    private static readonly object Gate = new();
+    private static bool suspended;
+    private static string? status;
+
+    internal static bool Set(bool enabled)
     {
-        AllowAutoRedirect = false, UseCookies = false
-    }) { Timeout = TimeSpan.FromSeconds(3) };
+        CancellationTokenSource? previous = null;
+        try
+        {
+            lock (Gate)
+            {
+                if (!enabled)
+                {
+                    suspended = true;
+                    previous = lifetime;
+                    lifetime = new();
+                    status = null;
+                }
+                using var k = Registry.CurrentUser.CreateSubKey(Key);
+                if (enabled) k.SetValue(Value, 1, RegistryValueKind.DWord);
+                else k.DeleteValue(Value, false);
+                if (ReadConsent() != enabled) return false;
+                suspended = !enabled;
+                return true;
+            }
+        }
+        catch { return false; }
+        finally { previous?.Cancel(); }
+    }
+
+    private static CancellationTokenSource lifetime = new();
+    private static readonly HttpClient Client = new(new SocketsHttpHandler
+    {
+        AllowAutoRedirect = false, UseCookies = false, ConnectTimeout = TimeSpan.FromSeconds(4)
+    }) { Timeout = TimeSpan.FromSeconds(7) };
 
     private static readonly Lazy<System.Collections.Generic.HashSet<string>> Known = new(() =>
     {
@@ -69,18 +88,98 @@ internal static class InstallStatistics
     internal static string? Payload(string id) =>
         Known.Value.Contains(id) ? "{\"consent\":\"2026-12-16.1\",\"app\":\"" + id + "\"}" : null;
 
+    private static bool Allowed() => Enabled && !OfflineService.IsOffline &&
+        ProfileService.StatisticsProfileReady && !ProfileService.Current.ParanoidMode;
+
+    internal static string Diagnostic(bool en)
+    {
+        if (!Enabled) return en ? "Sharing is off." : "Передача отключена.";
+        if (!Allowed()) return en ? "Blocked by offline mode or profile settings." : "Передача приостановлена офлайн-режимом или настройками профиля.";
+        lock (Gate) return Describe(status, en);
+    }
+
+    internal static string Describe(string? code, bool en) => code switch
+    {
+        null => en ? "No attempts this session." : "В этом сеансе попыток ещё не было.",
+        "ok" => en ? "Accepted by server." : "Сервер подтвердил приём.",
+        "retry" => en ? "Waiting to retry." : "Ожидается повторная попытка.",
+        "sending" => en ? "Sending." : "Идёт отправка.",
+        "skipped" => en ? "Skipped by counting rules." : "Не учитывается по правилам статистики.",
+        "unknown" => en ? "Delivery unconfirmed. Not repeated to avoid duplicates." : "Приём не подтверждён. Повтор мог бы создать дубль.",
+        "network" => en ? "Connection failed." : "Не удалось подключиться.",
+        "tls" => en ? "Secure connection failed." : "Ошибка защищённого соединения.",
+        "blocked" => en ? "Sharing was paused." : "Передача была приостановлена.",
+        "error" => en ? "Local error." : "Локальная ошибка.",
+        _ => "HTTP " + code
+    };
+
     internal static async Task ReportAsync(bool custom, bool skipped, InstallOutcome outcome, string appId)
     {
+        CancellationToken token;
+        lock (Gate) token = lifetime.Token;
+        bool Active()
+        {
+            lock (Gate) return token == lifetime.Token && Allowed();
+        }
+        void Note(string code)
+        {
+            lock (Gate)
+                if (lifetime.Token == token && !suspended) status = code;
+        }
         try
         {
-            var token = Volatile.Read(ref lifetime).Token;
-            var id = Candidate(Enabled, OfflineService.IsOffline,
-                !ProfileService.StatisticsProfileReady || ProfileService.Current.ParanoidMode, custom, skipped, outcome, appId);
-            if (id == null || Payload(id) is not string json) return;
-            using var body = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
-            if (!Enabled || OfflineService.IsOffline || ProfileService.Current.ParanoidMode) return;
-            using var response = await Client.PostAsync("https://ven4tools.ru/api/install-stat.php", body, token).ConfigureAwait(false);
+            if (!Allowed()) return;
+            var id = Candidate(true, false, false, custom, skipped, outcome, appId);
+            if (id == null || Payload(id) is not string json) { Note("skipped"); return; }
+            await DeliverAsync(Client, json, Active, Note, Task.Delay, token).ConfigureAwait(false);
         }
-        catch (Exception) { /* Optional, never queue or retry. */ }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch { Note("error"); }
+    }
+
+    // Не повторяем запрос с потерянным ответом после начала записи тела.
+    private sealed class ReportBody(string json) : HttpContent
+    {
+        private readonly byte[] bytes = System.Text.Encoding.UTF8.GetBytes(json);
+        internal volatile bool Started;
+        protected override bool TryComputeLength(out long length) { length = bytes.Length; return true; }
+        protected override Task SerializeToStreamAsync(System.IO.Stream stream, System.Net.TransportContext? context)
+            => SerializeToStreamAsync(stream, context, CancellationToken.None);
+        protected override Task SerializeToStreamAsync(System.IO.Stream stream, System.Net.TransportContext? context, CancellationToken token)
+        {
+            Started = true;
+            return stream.WriteAsync(bytes.AsMemory(), token).AsTask();
+        }
+    }
+
+    internal static async Task DeliverAsync(HttpClient client, string json, Func<bool> allowed,
+        Action<string> note, Func<TimeSpan, CancellationToken, Task> wait, CancellationToken token)
+    {
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            token.ThrowIfCancellationRequested();
+            if (!allowed()) { note("blocked"); return; }
+            using var body = new ReportBody(json);
+            body.Headers.ContentType = new("application/json") { CharSet = "utf-8" };
+            note("sending");
+            try
+            {
+                using var response = await client.PostAsync("https://ven4tools.ru/api/install-stat.php", body, token).ConfigureAwait(false);
+                int code = (int)response.StatusCode;
+                if (code == 204) { note("ok"); return; }
+                if (code is not (429 or 503) || attempt == 2 || response.Headers.RetryAfter != null)
+                { note(code.ToString()); return; }
+            }
+            catch (HttpRequestException ex) when (ex.HttpRequestError == HttpRequestError.SecureConnectionError)
+            { note("tls"); return; }
+            catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+            {
+                token.ThrowIfCancellationRequested();
+                if (body.Started) { note("unknown"); return; }
+                if (attempt == 2) { note("network"); return; }
+            }
+            note("retry");
+            await wait(TimeSpan.FromSeconds(attempt == 0 ? 1 : 3), token).ConfigureAwait(false);
+        }
     }
 }

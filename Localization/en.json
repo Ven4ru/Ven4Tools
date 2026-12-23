@@ -19526,5 +19526,61 @@
   {
     "s": "WinGet не вернул список. Программы из реестра сохранены для ручной установки.",
     "t": "WinGet returned no list. Apps from the registry were saved for manual installation."
+  },
+  {
+    "s": "Передача отключена.",
+    "t": "Sharing is off."
+  },
+  {
+    "s": "Передача приостановлена офлайн-режимом или настройками профиля.",
+    "t": "Blocked by offline mode or profile settings."
+  },
+  {
+    "s": "В этом сеансе попыток ещё не было.",
+    "t": "No attempts this session."
+  },
+  {
+    "s": "Сервер подтвердил приём.",
+    "t": "Accepted by server."
+  },
+  {
+    "s": "Ожидается повторная попытка.",
+    "t": "Waiting to retry."
+  },
+  {
+    "s": "Идёт отправка.",
+    "t": "Sending."
+  },
+  {
+    "s": "Не учитывается по правилам статистики.",
+    "t": "Skipped by counting rules."
+  },
+  {
+    "s": "Приём не подтверждён. Повтор мог бы создать дубль.",
+    "t": "Delivery unconfirmed. Not repeated to avoid duplicates."
+  },
+  {
+    "s": "Не удалось подключиться.",
+    "t": "Connection failed."
+  },
+  {
+    "s": "Ошибка защищённого соединения.",
+    "t": "Secure connection failed."
+  },
+  {
+    "s": "Передача была приостановлена.",
+    "t": "Sharing was paused."
+  },
+  {
+    "s": "Локальная ошибка.",
+    "t": "Local error."
+  },
+  {
+    "s": "Показать результат последней отправки",
+    "t": "Show last delivery status"
+  },
+  {
+    "s": "Показать последнее состояние статистики в этом сеансе без отправки данных.",
+    "t": "Show the last status in this session without sending data."
   }
 ]

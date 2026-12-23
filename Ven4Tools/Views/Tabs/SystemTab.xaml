@@ -355,6 +355,8 @@
                             <TextBlock x:Name="StatisticsNotice" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,8"/>
                             <TextBlock Margin="0,0,0,8"><Hyperlink x:Name="ConsentLink" Foreground="{DynamicResource TextPrimary}"><Run x:Name="ConsentLinkText"/></Hyperlink></TextBlock>
                             <CheckBox x:Name="StatisticsConsent" Foreground="{DynamicResource TextPrimary}"/>
+                            <Button x:Name="CheckStatistics" ToolTip="Показать последнее состояние статистики в этом сеансе без отправки данных." HorizontalAlignment="Left" Margin="0,8,0,4" Padding="10,4"/>
+                            <TextBlock x:Name="StatisticsResult" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}"/>
                         </StackPanel>
                     </GroupBox>
                     <!-- Офлайн режим -->
