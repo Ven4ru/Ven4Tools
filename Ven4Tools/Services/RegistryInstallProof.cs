@@ -13,6 +13,7 @@ internal static class RegistryInstallProof
     // подтверждением обновления. Проверяем только стандартные пакеты каталога.
     internal static (string Key, string Name, string Publisher)? Identity(string id) => id switch
     {
+        "Yandex.Browser" => ("YandexBrowser", "Yandex", "Yandex"),
         "7zip.7zip" => ("7-Zip", "7-Zip", "Igor Pavlov"),
         "Notepad++.Notepad++" => ("Notepad++", "Notepad++", "Notepad++ Team"),
         "SumatraPDF.SumatraPDF" => ("SumatraPDF", "SumatraPDF", "Krzysztof Kowalczyk"),

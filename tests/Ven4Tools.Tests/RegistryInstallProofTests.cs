@@ -5,6 +5,7 @@ namespace Ven4Tools.Tests;
 public class RegistryInstallProofTests
 {
     [Theory]
+    [InlineData("Yandex.Browser","YandexBrowser","Yandex","Yandex","26.6.0.1831")]
     [InlineData("7zip.7zip", "7-Zip", "7-Zip 26.02 (x64)", "Igor Pavlov", "26.02")]
     [InlineData("SumatraPDF.SumatraPDF","SumatraPDF","SumatraPDF","Krzysztof Kowalczyk","3.6.1")]
     [InlineData("Notepad++.Notepad++","Notepad++","Notepad++ (64-bit x64)","Notepad++ Team","8.9.6.4")]
