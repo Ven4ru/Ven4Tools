@@ -115,9 +115,20 @@ internal static class InstallStatistics
 
     private static readonly System.Collections.Generic.HashSet<Task> Pending = new();
 
-    internal static void Submit(bool custom, bool skipped, InstallOutcome outcome, string appId)
+    // Согласие должно действовать и до начала установки, и при отправке.
+    internal static CancellationToken? Begin(bool custom)
     {
-        var task = ReportAsync(custom, skipped, outcome, appId);
+        if (custom) return null;
+        try
+        {
+            lock (Gate) return Allowed() ? lifetime.Token : null;
+        }
+        catch { return null; }
+    }
+
+    internal static void Submit(CancellationToken session, bool custom, bool skipped, InstallOutcome outcome, string appId)
+    {
+        var task = ReportAsync(session, custom, skipped, outcome, appId);
         if (task.IsCompleted) return;
         lock (Gate) Pending.Add(task);
         _ = task.ContinueWith(done => { lock (Gate) Pending.Remove(done); },
@@ -131,10 +142,8 @@ internal static class InstallStatistics
         await Task.WhenAny(all, Task.Delay(TimeSpan.FromSeconds(26))).ConfigureAwait(false);
     }
 
-    internal static async Task ReportAsync(bool custom, bool skipped, InstallOutcome outcome, string appId)
+    internal static async Task ReportAsync(CancellationToken token, bool custom, bool skipped, InstallOutcome outcome, string appId)
     {
-        CancellationToken token;
-        lock (Gate) token = lifetime.Token;
         bool Active()
         {
             lock (Gate) return token == lifetime.Token && Allowed();
@@ -146,7 +155,7 @@ internal static class InstallStatistics
         }
         try
         {
-            if (!Allowed()) return;
+            if (!Active()) return;
             var id = Candidate(true, false, false, custom, skipped, outcome, appId);
             if (id == null || Payload(id) is not string json) { Note("skipped"); return; }
             await DeliverAsync(Client, json, Active, Note, Task.Delay, token).ConfigureAwait(false);
@@ -156,7 +165,7 @@ internal static class InstallStatistics
     }
 
     // Не повторяем запрос с потерянным ответом после начала записи тела.
-    private sealed class ReportBody(string json) : HttpContent
+    private sealed class ReportBody(string json, Func<bool> allowed) : HttpContent
     {
         private readonly byte[] bytes = System.Text.Encoding.UTF8.GetBytes(json);
         internal volatile bool Started;
@@ -165,6 +174,8 @@ internal static class InstallStatistics
             => SerializeToStreamAsync(stream, context, CancellationToken.None);
         protected override Task SerializeToStreamAsync(System.IO.Stream stream, System.Net.TransportContext? context, CancellationToken token)
         {
+            token.ThrowIfCancellationRequested();
+            if (!allowed()) throw new OperationCanceledException();
             Started = true;
             return stream.WriteAsync(bytes.AsMemory(), token).AsTask();
         }
@@ -177,7 +188,7 @@ internal static class InstallStatistics
         {
             token.ThrowIfCancellationRequested();
             if (!allowed()) { note("blocked"); return; }
-            using var body = new ReportBody(json);
+            using var body = new ReportBody(json, allowed);
             body.Headers.ContentType = new("application/json") { CharSet = "utf-8" };
             note("sending");
             try
@@ -193,6 +204,7 @@ internal static class InstallStatistics
             catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
             {
                 token.ThrowIfCancellationRequested();
+                if (!allowed()) { note("blocked"); return; }
                 if (body.Started) { note("unknown"); return; }
                 if (attempt == 2) { note("network"); return; }
             }

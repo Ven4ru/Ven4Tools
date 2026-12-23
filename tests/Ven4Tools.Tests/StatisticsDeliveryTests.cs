@@ -125,4 +125,82 @@ public class StatisticsDeliveryTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Run(stub, token: session.Token));
         Assert.Equal(1,stub.Calls);
     }
+
+    [Theory]
+    [InlineData(200)]
+    [InlineData(202)]
+    [InlineData(301)]
+    [InlineData(307)]
+    [InlineData(308)]
+    [InlineData(401)]
+    [InlineData(408)]
+    [InlineData(413)]
+    [InlineData(500)]
+    [InlineData(429)]
+    [InlineData(503)]
+    public async Task OnlyExpectedCodesAreRetried(int code)
+    {
+        var stub = new Stub((_, _) => Task.FromResult(new HttpResponseMessage((HttpStatusCode)code)));
+        await Run(stub);
+        Assert.Equal(code is 429 or 503 ? 3 : 1, stub.Calls);
+        Assert.Equal(code.ToString(), notes.Last());
+    }
+
+    [Theory]
+    [InlineData(429)]
+    [InlineData(503)]
+    public async Task NoImmediateRetryWhenServerRequestsDelay(int code)
+    {
+        var stub = new Stub((_, _) =>
+        {
+            var response = new HttpResponseMessage((HttpStatusCode)code);
+            response.Headers.RetryAfter = new(TimeSpan.FromMinutes(10));
+            return Task.FromResult(response);
+        });
+        await Run(stub);
+        Assert.Empty(pauses);
+        Assert.Equal(code.ToString(), notes.Last());
+    }
+
+    [Fact]
+    public async Task PermissionLostBeforeSerializationWritesNothing()
+    {
+        bool enabled = true;
+        using var buffer = new System.IO.MemoryStream();
+        var stub = new Stub(async (req, token) =>
+        {
+            enabled = false;
+            await req.Content!.CopyToAsync(buffer, token);
+            return new HttpResponseMessage(HttpStatusCode.NoContent);
+        });
+        await Run(stub, () => enabled);
+        Assert.Equal(0, buffer.Length);
+        Assert.Equal("blocked", notes.Last());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TimeoutCanOnlyBeRepeatedBeforeBody(bool written)
+    {
+        var stub = new Stub(async (req, token) =>
+        {
+            if (written) await req.Content!.ReadAsStringAsync(token);
+            throw new TaskCanceledException();
+        });
+        await Run(stub);
+        Assert.Equal(written ? 1 : 3, stub.Calls);
+        Assert.Equal(written ? "unknown" : "network", notes.Last());
+    }
+
+    [Fact]
+    public void EditorialOrderUsesKnownCatalogIds()
+    {
+        string[] ids = { "google-chrome", "yandex-browser", "adobe-acrobat-reader", "winrar" };
+        for (int i = 0; i < ids.Length; i++)
+        {
+            Assert.NotNull(InstallStatistics.Payload(ids[i]));
+            Assert.Equal(i, PopularApps.Rank(ids[i]));
+        }
+    }
 }
