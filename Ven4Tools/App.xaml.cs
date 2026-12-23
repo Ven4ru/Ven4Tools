@@ -301,7 +301,11 @@ namespace Ven4Tools
                 }
             }
 
-            if (request.Silent) Shutdown(report.ExitCode);
+            if (request.Silent)
+            {
+                await InstallStatistics.DrainAsync();
+                Shutdown(report.ExitCode);
+            }
         }
 
         /// <summary>

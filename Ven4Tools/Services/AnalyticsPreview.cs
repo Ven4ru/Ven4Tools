@@ -113,6 +113,24 @@ internal static class InstallStatistics
         _ => "HTTP " + code
     };
 
+    private static readonly System.Collections.Generic.HashSet<Task> Pending = new();
+
+    internal static void Submit(bool custom, bool skipped, InstallOutcome outcome, string appId)
+    {
+        var task = ReportAsync(custom, skipped, outcome, appId);
+        if (task.IsCompleted) return;
+        lock (Gate) Pending.Add(task);
+        _ = task.ContinueWith(done => { lock (Gate) Pending.Remove(done); },
+            CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+    }
+
+    internal static async Task DrainAsync()
+    {
+        Task all;
+        lock (Gate) all = Task.WhenAll(Pending);
+        await Task.WhenAny(all, Task.Delay(TimeSpan.FromSeconds(26))).ConfigureAwait(false);
+    }
+
     internal static async Task ReportAsync(bool custom, bool skipped, InstallOutcome outcome, string appId)
     {
         CancellationToken token;

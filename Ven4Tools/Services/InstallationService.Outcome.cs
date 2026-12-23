@@ -16,6 +16,7 @@ namespace Ven4Tools.Services
             /// <summary>Есть ли вообще надёжный ID для сверки с winget list.</summary>
             public bool VerificationSupported { get; init; }
             public bool WasInstalled { get; init; }
+            public string? RegistryBefore { get; init; }
             public string? Version { get; init; }
 
             public static readonly InstalledBaseline Unsupported = new() { VerificationSupported = false };
@@ -47,13 +48,16 @@ namespace Ven4Tools.Services
         // поднимали полный `winget list` — до четырёх полных выгрузок на КАЖДОЕ
         // приложение, причём на строго последовательном критическом пути установки
         // (InstallSemaphore допускает одну установку за раз).
-        private static async Task<InstalledBaseline> CaptureInstalledBaselineAsync(string outcomeCheckId)
+        private static async Task<InstalledBaseline> CaptureInstalledBaselineAsync(string outcomeCheckId, bool custom)
         {
             if (!IsVerifiableId(outcomeCheckId)) return InstalledBaseline.Unsupported;
 
             var (found, version) = await InstalledAppsService.QuerySinglePackageAsync(outcomeCheckId);
+            var registry = !found && !custom ? RegistryInstallProof.Read(outcomeCheckId) : null;
+            if (registry is { Length: > 0 }) (found, version) = (true, registry);
             return new InstalledBaseline
             {
+                RegistryBefore = registry,
                 VerificationSupported = true,
                 WasInstalled = found,
                 Version = found ? version : null
@@ -123,6 +127,14 @@ namespace Ven4Tools.Services
             }
 
             var post = await VerifyInstalledWithRetryAsync(outcomeCheckId, token);
+
+            if (baseline.RegistryBefore != null)
+            {
+                // Сравниваем версии в одном источнике, даже если winget появился в ходе установки.
+                var after = RegistryInstallProof.Read(outcomeCheckId);
+                if (exitCodeSuccess && after is { Length: > 0 } && (!post.WasInstalled || baseline.WasInstalled))
+                    post = new InstalledBaseline { VerificationSupported = true, WasInstalled = true, Version = after };
+            }
 
             var outcome = InstallOutcomeEvaluator.Evaluate(new InstallOutcomeContext
             {

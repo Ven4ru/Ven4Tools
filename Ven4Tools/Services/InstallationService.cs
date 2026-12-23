@@ -141,7 +141,7 @@ namespace Ven4Tools.Services
                 // Пустая строка = «проверка недоступна» (IsVerifiableId) — дальше
                 // доверяем коду выхода установщика.
                 string outcomeCheckId = app.AlternativeId ?? "";
-                var baseline = await CaptureInstalledBaselineAsync(outcomeCheckId);
+                var baseline = await CaptureInstalledBaselineAsync(outcomeCheckId, app.IsUserAdded);
 
                 // ── Уже установлено: в наборе не ставим заново ─────────────────
                 // Набор (несколько программ или задание из файла ответа) раньше ставил

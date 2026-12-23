@@ -381,7 +381,7 @@ namespace Ven4Tools.ViewModels
         /// </summary>
         private void TrackVersion(AppRowViewModel row, string? version, InstallOutcome outcome, bool skipped)
         {
-            _ = InstallStatistics.ReportAsync(row.IsUserAdded, skipped, outcome, row.AppId);
+            InstallStatistics.Submit(row.IsUserAdded, skipped, outcome, row.AppId);
             if (ShouldTrackVersion(version, outcome))
                 _versionTracker.TrackInstall(row.AppId, version!, row.LatestVersion ?? version!);
         }
