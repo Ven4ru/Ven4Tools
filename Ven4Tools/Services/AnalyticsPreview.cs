@@ -58,6 +58,7 @@ internal static class InstallStatistics
                     previous = lifetime;
                     lifetime = new();
                     status = null;
+                    Delivery.Clear();
                 }
                 using var k = Registry.CurrentUser.CreateSubKey(Key);
                 if (enabled) k.SetValue(Value, 1, RegistryValueKind.DWord);
@@ -113,6 +114,25 @@ internal static class InstallStatistics
         _ => "HTTP " + code
     };
 
+    // Только текущий сеанс и известные программы. Никаких адресов, путей и текстов исключений.
+    private static readonly System.Collections.Generic.Dictionary<string, string> Delivery = new(StringComparer.Ordinal);
+
+    internal static System.Collections.Generic.Dictionary<string, string>? Snapshot(System.Collections.Generic.IEnumerable<string> installed)
+    {
+        try
+        {
+            lock (Gate)
+            {
+                if (!Allowed()) return null;
+                var result = new System.Collections.Generic.Dictionary<string, string>(StringComparer.Ordinal);
+                foreach (var id in installed)
+                    if (Delivery.TryGetValue(id, out var value)) result[id] = value;
+                return result.Count == 0 ? null : result;
+            }
+        }
+        catch { return null; }
+    }
+
     private static readonly System.Collections.Generic.HashSet<Task> Pending = new();
 
     // Согласие должно действовать и до начала установки, и при отправке.
@@ -151,13 +171,18 @@ internal static class InstallStatistics
         void Note(string code)
         {
             lock (Gate)
-                if (lifetime.Token == token && !suspended) status = code;
+                if (lifetime.Token == token && !suspended)
+                {
+                    status = code;
+                    if (!custom && !skipped && Known.IsValueCreated && Known.Value.Contains(appId))
+                        Delivery[appId] = code == "skipped" ? outcome.ToString() : code;
+                }
         }
         try
         {
             if (!Active()) return;
             var id = Candidate(true, false, false, custom, skipped, outcome, appId);
-            if (id == null || Payload(id) is not string json) { Note("skipped"); return; }
+            if (custom || skipped || Payload(appId) is not string json || id == null) { Note("skipped"); return; }
             await DeliverAsync(Client, json, Active, Note, Task.Delay, token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }

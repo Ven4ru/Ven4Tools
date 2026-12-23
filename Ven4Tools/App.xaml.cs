@@ -284,10 +284,15 @@ namespace Ven4Tools
                 };
             }
 
+            if (request.Silent)
+                await InstallStatistics.DrainAsync();
+
             if (!string.IsNullOrWhiteSpace(request.ReportPath))
             {
                 try
                 {
+                    if (request.Silent)
+                        report.StatisticsDelivery = InstallStatistics.Snapshot(report.Installed);
                     string json = System.Text.Json.JsonSerializer.Serialize(report, new System.Text.Json.JsonSerializerOptions
                     {
                         WriteIndented = true,
@@ -302,10 +307,7 @@ namespace Ven4Tools
             }
 
             if (request.Silent)
-            {
-                await InstallStatistics.DrainAsync();
                 Shutdown(report.ExitCode);
-            }
         }
 
         /// <summary>
