@@ -8,6 +8,7 @@ public sealed class LauncherUpdateSelectorTests
 {
     [Theory]
     [InlineData("Ven4Tools.Setup-2.1.0.exe", true)]
+    [InlineData("Ven4Tools.Setup-4.0.0-win10legacy.exe", false)]
     [InlineData("ven4tools.setup-2.1.0.exe", true)]
     [InlineData("Ven4Tools.Launcher-2.1.0.exe", false)]
     [InlineData("Ven4Tools.Setup-2.1.0.exe.sig", false)]

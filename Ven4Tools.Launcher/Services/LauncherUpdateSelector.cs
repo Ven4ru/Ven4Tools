@@ -26,7 +26,8 @@ namespace Ven4Tools.Launcher.Services
         {
             return name != null &&
                    name.StartsWith("Ven4Tools.Setup", StringComparison.OrdinalIgnoreCase) &&
-                   name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
+                   name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
+                   !name.EndsWith("-win10legacy.exe", StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>
