@@ -436,6 +436,8 @@ namespace Ven4Tools.Services
         public int ExitCode { get; set; }
         public string Message { get; set; } = "";
         public List<string> Installed { get; set; } = new();
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public System.Collections.Generic.Dictionary<string, string>? StatisticsDelivery { get; set; }
         /// <summary>Уже стояли до запуска — набор их не переустанавливал.</summary>
         public List<string> AlreadyInstalled { get; set; } = new();
         public List<UnattendedFailure> Failed { get; set; } = new();

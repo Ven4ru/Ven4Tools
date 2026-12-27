@@ -112,6 +112,21 @@ namespace Ven4Tools.Services
             IProgress<AppInstallProgress> progress, string installDrive, string? version = null,
             Func<string, Task<bool>>? confirmPmInstall = null, bool skipIfInstalled = false)
         {
+            // Одна отправка на итог операции, независимо от экрана и числа источников.
+            var session = InstallStatistics.Begin(app.IsUserAdded);
+            var result = await InstallCoreAsync(app, wingetSources, token, progress, installDrive,
+                version, confirmPmInstall, skipIfInstalled);
+            if (result.Success && session is { } active)
+                InstallStatistics.Submit(active, app.IsUserAdded, result.Message == AlreadyInstalledSkippedMessage,
+                    result.Progress.Outcome, app.Id);
+            return result;
+        }
+
+        private async Task<(bool Success, string Message, AppInstallProgress Progress)> InstallCoreAsync(
+            AppInfo app, string[] wingetSources, CancellationToken token,
+            IProgress<AppInstallProgress> progress, string installDrive, string? version,
+            Func<string, Task<bool>>? confirmPmInstall, bool skipIfInstalled)
+        {
             var appProgress = new AppInstallProgress { AppId = app.Id, AppName = app.DisplayName };
             var shortcuts = ProfileService.Current.RemoveNewDesktopShortcuts ? DesktopShortcutCleaner.Take() : null;
             // Окно Windows «Установить драйвер?» — в тихом режиме закрывается, в обычном
@@ -141,7 +156,7 @@ namespace Ven4Tools.Services
                 // Пустая строка = «проверка недоступна» (IsVerifiableId) — дальше
                 // доверяем коду выхода установщика.
                 string outcomeCheckId = app.AlternativeId ?? "";
-                var baseline = await CaptureInstalledBaselineAsync(outcomeCheckId);
+                var baseline = await CaptureInstalledBaselineAsync(outcomeCheckId, app.IsUserAdded);
 
                 // ── Уже установлено: в наборе не ставим заново ─────────────────
                 // Набор (несколько программ или задание из файла ответа) раньше ставил

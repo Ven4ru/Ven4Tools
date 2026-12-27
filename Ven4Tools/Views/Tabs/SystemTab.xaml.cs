@@ -40,11 +40,15 @@ namespace Ven4Tools.Views.Tabs
             StatisticsConsent.Content = english ? "Share installation statistics with ven4tools.ru"
                 : "Согласен передавать статистику установок на ven4tools.ru";
             StatisticsConsent.IsChecked = InstallStatistics.Enabled;
+            CheckStatistics.Content = english ? "Show last delivery status" : "Показать результат последней отправки";
+            CheckStatistics.ToolTip = english ? "Show the last status in this session without sending data." : "Показать последнее состояние статистики в этом сеансе без отправки данных.";
+            CheckStatistics.Click += (_, _) => StatisticsResult.Text = InstallStatistics.Diagnostic(english);
             bool restoringChoice = false;
             StatisticsConsent.Checked += SaveChoice;
             StatisticsConsent.Unchecked += SaveChoice;
             void SaveChoice(object sender, RoutedEventArgs args)
             {
+                StatisticsResult.Text = string.Empty;
                 if (restoringChoice || InstallStatistics.Set(StatisticsConsent.IsChecked == true)) return;
                 restoringChoice = true;
                 StatisticsConsent.IsChecked = InstallStatistics.Enabled;

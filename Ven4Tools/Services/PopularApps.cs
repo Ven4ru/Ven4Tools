@@ -12,8 +12,9 @@ internal static class PopularApps
     internal const string Key = "$popular";
     private static readonly string[] Editorial =
     {
-        "7zip", "firefox", "vlc", "libreoffice", "sumatra-pdf", "notepad-plus-plus",
-        "obs-studio", "gimp", "everything", "localsend", "keepassxc", "rufus"
+        "google-chrome", "yandex-browser", "adobe-acrobat-reader", "winrar",
+        "7zip", "firefox", "vlc", "libreoffice",
+        "sumatra-pdf", "notepad-plus-plus", "everything", "keepassxc"
     };
 
     private static volatile string[] picks = Editorial;
