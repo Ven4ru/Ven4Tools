@@ -23,7 +23,7 @@ namespace Ven4Tools.Launcher.Services
     {
         /// <summary>
         /// Клиентский zip-ассет релиза: имя содержит «Client» или «Ven4Tools»,
-        /// оканчивается на «.zip» и не относится к лаунчеру. Единый предикат для
+        /// оканчивается на «.zip» и не относится к лаунчеру или редакции Legacy. Единый предикат для
         /// автообновления и MainWindow.LoadVersionsAsync (ручной список версий) —
         /// раньше он дублировался в обоих местах и разошёлся.
         /// </summary>
@@ -33,6 +33,7 @@ namespace Ven4Tools.Launcher.Services
                    (asset.name.Contains("Client", StringComparison.OrdinalIgnoreCase) ||
                     asset.name.Contains("Ven4Tools", StringComparison.OrdinalIgnoreCase)) &&
                    asset.name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) &&
+                   !asset.name.EndsWith("-win10legacy.zip", StringComparison.OrdinalIgnoreCase) &&
                    !asset.name.Contains("Launcher", StringComparison.OrdinalIgnoreCase);
         }
 
